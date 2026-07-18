@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VExUS 정맥울혈 · RAP 추정 시뮬레이터</title>
+<style>
+  :root{
+    --bg:#0e1726; --panel:#16233a; --panel-2:#1d2f4d;
+    --line:rgba(255,255,255,0.10); --line-strong:rgba(255,255,255,0.22);
+    --txt:#e8eef7; --txt-dim:#9bb0cc; --txt-faint:#6b809e;
+    --accent:#4aa3ff; --accent-soft:#1d3a5f;
+    --ok:#37d39b; --ok-soft:#0f3a2c;
+    --warn:#ffb547; --warn-soft:#3a2a0c;
+    --orange:#ff9d5c; --orange-soft:#3a2410;
+    --danger:#ff6b6b; --danger-soft:#3e1414;
+    --purple:#b98cff; --purple-soft:#2a1d47;
+    --radius:12px; --radius-sm:8px;
+    --mono:'SF Mono',ui-monospace,'Cascadia Code',Menlo,Consolas,monospace;
+    --sans:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',-apple-system,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--bg);color:var(--txt);font-family:var(--sans);line-height:1.6;padding:24px 16px 56px;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1060px;margin:0 auto;}
+  header{margin-bottom:16px;}
+  .eyebrow{font-size:12px;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);font-weight:600;margin:0 0 6px;}
+  h1{font-size:25px;font-weight:600;margin:0 0 6px;letter-spacing:-0.01em;}
+  .sub{color:var(--txt-dim);font-size:14px;margin:0;max-width:820px;}
+  a.back{color:var(--txt-faint);font-size:13px;text-decoration:none;}
+  a.back:hover{color:var(--accent);}
+
+  .hero-card{background:var(--panel);border:0.5px solid var(--line);border-radius:var(--radius);padding:16px;margin:14px 0 16px;}
+  .hero-card h3{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--txt-faint);margin:0 0 12px;font-weight:600;text-align:center;}
+  canvas#hero{width:100%;max-width:580px;height:290px;display:block;margin:0 auto;background:#0a1320;border-radius:var(--radius-sm);}
+  .hero-cap{font-size:11.5px;color:var(--txt-faint);margin-top:8px;text-align:center;line-height:1.5;max-width:680px;margin-left:auto;margin-right:auto;}
+
+  .layout{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;}
+  @media(max-width:840px){.layout{grid-template-columns:1fr;}}
+
+  .card{background:var(--panel);border:0.5px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px;}
+  .card h3{font-size:12px;text-transform:uppercase;letter-spacing:0.10em;color:var(--txt-faint);margin:0 0 12px;font-weight:600;}
+  .card h3 .sevtag{float:right;font-size:10px;padding:1px 8px;border-radius:20px;text-transform:none;letter-spacing:0;}
+  .sevtag.norm{background:var(--ok-soft);color:#bff3df;} .sevtag.mild{background:var(--warn-soft);color:#ffe1ad;} .sevtag.sev{background:var(--danger-soft);color:#ffc9c9;}
+
+  .field{margin-bottom:12px;}
+  .field .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;gap:8px;}
+  .field .name{font-size:13.5px;color:var(--txt-dim);}
+  .field .name small{color:var(--txt-faint);font-size:11.5px;}
+  .field .numbox{display:flex;align-items:center;gap:4px;}
+  .field input[type=number]{width:66px;background:var(--panel-2);border:0.5px solid var(--line-strong);border-radius:6px;color:var(--txt);font-family:var(--mono);font-size:14px;font-weight:600;padding:4px 6px;text-align:right;}
+  .field input[type=number]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft);}
+  .field .unit{font-size:11px;color:var(--txt-faint);min-width:40px;}
+  .field input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:2px;background:var(--line-strong);outline:none;cursor:pointer;}
+  .field input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:17px;height:17px;border-radius:50%;background:var(--accent);border:2px solid var(--bg);cursor:pointer;}
+  .field input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;background:var(--accent);border:2px solid var(--bg);cursor:pointer;}
+
+  .seg{display:flex;gap:6px;}
+  .seg button{flex:1;font-family:var(--sans);font-size:12.5px;font-weight:500;background:transparent;color:var(--txt);border:0.5px solid var(--line-strong);border-radius:var(--radius-sm);padding:7px 6px;cursor:pointer;transition:.12s;line-height:1.25;}
+  .seg button:hover{background:var(--panel-2);}
+  .seg button small{display:block;font-size:10px;color:var(--txt-faint);}
+  .seg button.on-norm{background:var(--ok-soft);border-color:var(--ok);color:#bff3df;}
+  .seg button.on-norm small,.seg button.on-mild small,.seg button.on-sev small{color:inherit;opacity:.8;}
+  .seg button.on-mild{background:var(--warn-soft);border-color:var(--warn);color:#ffe1ad;}
+  .seg button.on-sev{background:var(--danger-soft);border-color:var(--danger);color:#ffc9c9;}
+
+  canvas.wave{width:100%;height:58px;display:block;margin-top:10px;background:#0a1320;border-radius:6px;border:0.5px solid var(--line);}
+  .subtle{font-size:11.5px;color:var(--txt-faint);margin:6px 0 0;line-height:1.5;}
+
+  .verdict-box{border-radius:var(--radius);padding:16px;margin-bottom:14px;border:1px solid;}
+  .verdict-box .flag{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px;opacity:.9;}
+  .verdict-box .title{font-size:22px;font-weight:600;margin:0 0 6px;line-height:1.25;}
+  .verdict-box .desc{font-size:13.5px;line-height:1.55;opacity:.95;}
+
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;}
+  .duo .d{background:var(--panel-2);border-radius:var(--radius-sm);padding:11px 10px;text-align:center;border:0.5px solid var(--line);}
+  .duo .d .l{font-size:10.5px;color:var(--txt-faint);margin-bottom:3px;}
+  .duo .d .b{font-size:20px;font-weight:600;font-family:var(--mono);}
+  .duo .d .u{font-size:10px;color:var(--txt-faint);}
+
+  .chain .row{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;border-bottom:0.5px solid var(--line);}
+  .chain .row:last-child{border-bottom:none;}
+  .chain .k{font-size:12.5px;color:var(--txt-dim);}
+  .chain .k small{color:var(--txt-faint);}
+  .chain .v{font-size:14px;font-weight:600;font-family:var(--mono);}
+  .chain .v.norm{color:var(--ok);} .chain .v.mild{color:var(--warn);} .chain .v.sev{color:var(--danger);} .chain .v.na{color:var(--txt-faint);}
+
+  .rec{background:var(--panel);border:0.5px solid var(--line);border-radius:var(--radius);padding:15px;margin-bottom:14px;}
+  .rec h4{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);margin:0 0 10px;}
+  .rec ul{margin:0;padding-left:0;list-style:none;}
+  .rec li{font-size:13px;color:var(--txt-dim);margin-bottom:8px;line-height:1.5;}
+  .rec li b{color:var(--txt);}
+  .rec .pill{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:20px;margin-right:6px;background:var(--accent-soft);color:#cfe6ff;}
+
+  .presets{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 4px;padding-top:14px;border-top:0.5px solid var(--line);}
+  .presets .legend{flex-basis:100%;font-size:12px;color:var(--txt-faint);margin-bottom:2px;}
+  .presets button{flex:1;min-width:140px;font-family:var(--sans);font-size:13px;font-weight:500;background:transparent;color:var(--txt);border:0.5px solid var(--line-strong);border-radius:var(--radius-sm);padding:9px 12px;cursor:pointer;transition:.12s;}
+  .presets button:hover{background:var(--panel-2);border-color:var(--accent);}
+
+  footer{margin-top:22px;font-size:12px;color:var(--txt-faint);line-height:1.75;}
+  footer code{font-family:var(--mono);color:var(--txt-dim);}
+  footer .disc{margin-top:10px;color:var(--txt-faint);border-top:0.5px solid var(--line);padding-top:10px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="back" href="index.html">← 시뮬레이터 목록</a>
+    <p class="eyebrow" style="margin-top:8px;">Critical care · 정맥울혈 초음파</p>
+    <h1>VExUS 정맥울혈 · RAP 추정 시뮬레이터</h1>
+    <p class="sub">IVC 직경을 관문으로, 간정맥·문맥·신정맥 도플러 파형을 통합해 <b>VExUS grade(0~3)</b>를 산출하고, 이를 IVC 기반 우심방압(ASE) 추정과 결합해 <b>추정 RAP</b>과 정맥울혈 중증도를 제시합니다. 각 파형을 바꾸면 등급과 압력계가 실시간으로 갱신됩니다.</p>
+  </header>
+
+  <div class="hero-card">
+    <h3>추정 우심방압(RAP) · VExUS 등급</h3>
+    <canvas id="hero" width="580" height="290"></canvas>
+    <div class="hero-cap">왼쪽 압력계 = IVC(크기·collapsibility) 기반 ASE RAP 추정을 VExUS 등급으로 보정한 값(교육용 근사). 오른쪽 = VExUS 등급. VExUS는 정맥<b>울혈의 중증도</b>를 보는 도구이며, 정확한 RAP은 중심정맥압 측정으로 확인해야 합니다.</div>
+  </div>
+
+  <div class="layout">
+    <!-- ================= INPUTS ================= -->
+    <div class="col-in">
+      <div class="card">
+        <h3>1 · 하대정맥 (IVC) — 관문</h3>
+        <div class="field">
+          <div class="top"><span class="name">IVC 최대 직경 <small>(subcostal, 호기말)</small></span>
+            <span class="numbox"><input type="number" id="nb-ivc" step="0.1"><span class="unit">cm</span></span></div>
+          <input type="range" id="sl-ivc" min="0.8" max="3.0" step="0.1">
+        </div>
+        <div class="field">
+          <div class="top"><span class="name">IVC collapsibility <small>(흡기 허탈)</small></span>
+            <span class="numbox"><input type="number" id="nb-col" step="5"><span class="unit">%</span></span></div>
+          <input type="range" id="sl-col" min="0" max="100" step="5">
+        </div>
+        <div class="subtle" id="ivc-note">–</div>
+      </div>
+
+      <div class="card">
+        <h3>2 · 간정맥 (Hepatic vein) 도플러 <span class="sevtag" id="tag-hv"></span></h3>
+        <div class="seg" id="seg-hv">
+          <button data-v="norm">정상<small>S ≥ D</small></button>
+          <button data-v="mild">경증<small>S &lt; D (blunting)</small></button>
+          <button data-v="sev">중증<small>S 역전(reversal)</small></button>
+        </div>
+        <canvas class="wave" id="w-hv" width="300" height="58"></canvas>
+      </div>
+
+      <div class="card">
+        <h3>3 · 문맥 (Portal vein) 박동성 <span class="sevtag" id="tag-pv"></span></h3>
+        <div class="field" style="margin-top:2px;">
+          <div class="top"><span class="name">박동분율 PF <small>= (V<sub>max</sub>−V<sub>min</sub>)/V<sub>max</sub></small></span>
+            <span class="numbox"><input type="number" id="nb-pf" step="5"><span class="unit">%</span></span></div>
+          <input type="range" id="sl-pf" min="0" max="100" step="5">
+        </div>
+        <canvas class="wave" id="w-pv" width="300" height="58"></canvas>
+        <div class="subtle">정상 &lt;30% · 경증 30–49% · 중증 ≥50%</div>
+      </div>
+
+      <div class="card">
+        <h3>4 · 신정맥 (Intrarenal vein) 도플러 <span class="sevtag" id="tag-irv"></span></h3>
+        <div class="seg" id="seg-irv">
+          <button data-v="norm">정상<small>연속(continuous)</small></button>
+          <button data-v="mild">경증<small>2상(biphasic)</small></button>
+          <button data-v="sev">중증<small>1상(monophasic)</small></button>
+        </div>
+        <canvas class="wave" id="w-irv" width="300" height="58"></canvas>
+      </div>
+    </div>
+
+    <!-- ================= RESULTS ================= -->
+    <div class="col-out">
+      <div class="verdict-box" id="verdict">
+        <div class="flag" id="v-flag">—</div>
+        <div class="title" id="v-title">—</div>
+        <div class="desc" id="v-desc">수치·파형을 입력하면 VExUS 등급과 추정 RAP이 표시됩니다.</div>
+      </div>
+
+      <div class="duo">
+        <div class="d"><div class="l">VExUS 등급</div><div class="b" id="d-grade">—</div><div class="u" id="d-grade-l">정맥울혈</div></div>
+        <div class="d"><div class="l">추정 RAP</div><div class="b" id="d-rap">—</div><div class="u">mmHg</div></div>
+      </div>
+
+      <div class="card">
+        <h3>판정 논리</h3>
+        <div class="chain">
+          <div class="row"><span class="k">IVC 관문 <small>≥2.0 cm?</small></span><span class="v" id="o-gate">—</span></div>
+          <div class="row"><span class="k">IVC 기반 RAP <small>(ASE 2015)</small></span><span class="v" id="o-ase">—</span></div>
+          <div class="row"><span class="k">간정맥 (HV)</span><span class="v" id="o-hv">—</span></div>
+          <div class="row"><span class="k">문맥 (PV) <small id="o-pf-l"></small></span><span class="v" id="o-pv">—</span></div>
+          <div class="row"><span class="k">신정맥 (IRV)</span><span class="v" id="o-irv">—</span></div>
+          <div class="row"><span class="k">중증(severe) 패턴 수</span><span class="v" id="o-nsev">—</span></div>
+          <div class="row"><span class="k">→ VExUS 등급</span><span class="v" id="o-grade">—</span></div>
+        </div>
+      </div>
+
+      <div class="rec" id="rec-card">
+        <h4>해석 · 다음 단계</h4>
+        <ul id="rec-list"><li>수치를 입력하세요.</li></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="presets">
+    <span class="legend">시나리오 프리셋 — 클릭하면 대표 수치가 채워집니다</span>
+    <button data-p="g0">정상 (Grade 0)</button>
+    <button data-p="g1">경도 울혈 (Grade 1)</button>
+    <button data-p="g2">중등도 (Grade 2)</button>
+    <button data-p="g3">중증 울혈 (Grade 3)</button>
+    <button data-p="diur">이뇨 후 호전 예시</button>
+  </div>
+
+  <footer>
+    등급 규칙(Beaubien-Souligny 2020): IVC &lt;2.0 cm → <code>Grade 0</code>. IVC ≥2.0 cm면 중증 패턴 수로 — 0개 <code>Grade 1</code>, 1개 <code>Grade 2</code>, ≥2개 <code>Grade 3</code>.
+    중증 패턴: 간정맥 <code>S 역전</code> · 문맥 <code>PF ≥50%</code> · 신정맥 <code>monophasic</code>. 경증(간정맥 S&lt;D · 문맥 PF 30–49% · 신정맥 biphasic)은 Grade 1을 넘기지 않습니다.
+    IVC 기반 RAP(ASE 2015): 직경 ≤2.0 cm & 허탈 &gt;50% → 3 mmHg(0–5) · 직경 &gt;2.0 cm & 허탈 &lt;50% → 15 mmHg(10–20) · 그 외 → 8 mmHg(5–10).
+    <div class="disc">교육·개념 이해용 도구입니다. VExUS는 정맥울혈 중증도를 반영하며 RAP을 직접 측정하지 않습니다. 표시된 RAP은 IVC(ASE)와 등급별 전형적 범위에 근거한 근사이며, 실제 판단은 관류·신기능·중심정맥압·임상 맥락을 종합해야 합니다.</div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  var st = { ivc:1.8, col:60, hv:'norm', pf:20, irv:'norm' };
+
+  var GC = {  // grade → [soft bg, stroke, solid, label]
+    0:['var(--ok-soft)','var(--ok)','#37d39b','울혈 없음'],
+    1:['var(--warn-soft)','var(--warn)','#ffb547','경도 울혈'],
+    2:['var(--orange-soft)','var(--orange)','#ff9d5c','중등도 울혈'],
+    3:['var(--danger-soft)','var(--danger)','#ff6b6b','중증 울혈']
+  };
+
+  function pvLevel(pf){ return pf>=50?'sev':pf>=30?'mild':'norm'; }
+
+  function grade(){
+    if(st.ivc<2.0) return 0;
+    var n=0;
+    if(st.hv==='sev') n++;
+    if(st.pf>=50) n++;
+    if(st.irv==='sev') n++;
+    return n===0?1:n===1?2:3;
+  }
+  function nSevere(){ var n=0; if(st.hv==='sev')n++; if(st.pf>=50)n++; if(st.irv==='sev')n++; return n; }
+
+  // IVC-based RAP (ASE 2015), then refined by VExUS grade
+  function aseRAP(){
+    if(st.ivc<=2.0 && st.col>50) return {p:3, lo:0, hi:5, t:'낮음 (3, 0–5)'};
+    if(st.ivc>2.0 && st.col<50)  return {p:15, lo:10, hi:20, t:'높음 (15, 10–20)'};
+    return {p:8, lo:5, hi:10, t:'중간 (8, 5–10)'};
+  }
+  function estRAP(){
+    var g=grade();
+    if(g===0) return aseRAP();               // no congestion → IVC/ASE estimate
+    if(g===1) return {p:12, lo:10, hi:15};   // IVC plethoric, mild congestion
+    if(g===2) return {p:16, lo:14, hi:20};
+    return {p:20, lo:18, hi:25};             // grade 3
+  }
+  function rapZoneColor(v){ return v<8?'#37d39b':v<12?'#ffb547':v<18?'#ff9d5c':'#ff6b6b'; }
+
+  // ---------- Doppler waveform renderers ----------
+  function fit(cv){ var r=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight; cv.width=w*r; cv.height=h*r; var c=cv.getContext('2d'); c.setTransform(r,0,0,r,0,0); cv._w=w; cv._h=h; return c; }
+  var SEVCOL={norm:'#37d39b',mild:'#ffb547',sev:'#ff6b6b'};
+
+  function baseAndFrame(c,W,H){
+    c.clearRect(0,0,W,H);
+    c.strokeStyle='rgba(255,255,255,0.14)'; c.lineWidth=1; c.setLineDash([3,3]);
+    var b=H*0.46; c.beginPath(); c.moveTo(0,b); c.lineTo(W,b); c.stroke(); c.setLineDash([]);
+    return b;
+  }
+  function plot(c,W,H,base,amp,fn,col){
+    c.beginPath();
+    for(var x=0;x<=W;x++){ var y=base + fn((x/W))*amp; if(x===0)c.moveTo(x,y); else c.lineTo(x,y); }
+    c.strokeStyle=col; c.lineWidth=2; c.lineJoin='round'; c.stroke();
+    // soft fill toward baseline
+    c.lineTo(W,base); c.lineTo(0,base); c.closePath();
+    c.globalAlpha=0.12; c.fillStyle=col; c.fill(); c.globalAlpha=1;
+  }
+  var NCYC=2.6;
+  function g(ph,c0,w0){ return Math.exp(-Math.pow((ph-c0)/w0,2)); }
+
+  function drawHV(){
+    var c=fit(document.getElementById('w-hv')),W=c._w? c._w:document.getElementById('w-hv').clientWidth,H=document.getElementById('w-hv').clientHeight;
+    var cv=document.getElementById('w-hv'); W=cv._w; H=cv._h;
+    var base=baseAndFrame(c,W,H), amp=H*0.34;
+    var S,D; if(st.hv==='norm'){S=0.80;D=0.46;} else if(st.hv==='mild'){S=0.34;D=0.62;} else {S=-0.55;D=0.5;}
+    // positive = below baseline (toward heart); severe S negative = above baseline (reversal)
+    plot(c,W,H,base,amp,function(u){ var ph=(u*NCYC)%1;
+      return S*g(ph,0.30,0.11) + D*g(ph,0.72,0.12) - 0.18*g(ph,0.02,0.05) - 0.12*g(ph,0.52,0.05); },SEVCOL[st.hv]);
+    label(c,W,H,st.hv==='sev'?'S 역전':'S / D');
+  }
+  function drawPV(){
+    var cv=document.getElementById('w-pv'),c=fit(cv),W=cv._w,H=cv._h;
+    var base=baseAndFrame(c,W,H), amp=H*0.36;
+    var pf=st.pf, Vmax=0.78, Vmin=Vmax*(1-Math.min(pf,100)/100), mean=(Vmax+Vmin)/2, a=(Vmax-Vmin)/2;
+    plot(c,W,H,base,amp,function(u){ var ph=(u*NCYC)%1; return mean + a*Math.cos(2*Math.PI*ph); },SEVCOL[pvLevel(pf)]);
+    label(c,W,H,'PF '+Math.round(pf)+'%');
+  }
+  function drawIRV(){
+    var cv=document.getElementById('w-irv'),c=fit(cv),W=cv._w,H=cv._h;
+    var base=baseAndFrame(c,W,H), amp=H*0.40;
+    var fn;
+    if(st.irv==='norm') fn=function(u){ return 0.52 + 0.03*Math.sin(u*NCYC*2*Math.PI); };          // continuous
+    else if(st.irv==='mild') fn=function(u){ var ph=(u*NCYC)%1; return 0.60*g(ph,0.30,0.09)+0.56*g(ph,0.74,0.10); }; // biphasic
+    else fn=function(u){ var ph=(u*NCYC)%1; return 0.66*g(ph,0.60,0.12); };                          // monophasic
+    plot(c,W,H,base,amp,fn,SEVCOL[st.irv]);
+    label(c,W,H,st.irv==='norm'?'continuous':st.irv==='mild'?'biphasic':'monophasic');
+  }
+  function label(c,W,H,t){ c.fillStyle='rgba(155,176,204,0.85)'; c.font='10px '+"ui-monospace,monospace"; c.textAlign='right'; c.fillText(t,W-6,12); c.textAlign='left'; }
+
+  // ---------- hero: RAP manometer + VExUS grade badge ----------
+  function drawHero(){
+    var cv=document.getElementById('hero'),c=fit(cv),W=cv._w,H=cv._h;
+    c.clearRect(0,0,W,H);
+    var g=grade(), r=estRAP(), gc=GC[g];
+    // ----- manometer (left) -----
+    var mx=76, mw=48, yTop=40, yBot=H-42, MAXP=25;
+    var yOf=function(v){ return yBot-(Math.min(v,MAXP)/MAXP)*(yBot-yTop); };
+    // tube
+    c.fillStyle='#0c1626'; c.strokeStyle='var(--line-strong)'; c.lineWidth=1;
+    roundRect(c,mx,yTop,mw,yBot-yTop,8); c.fill();
+    // zone ticks
+    c.textAlign='right'; c.font='10px ui-monospace,monospace';
+    for(var v=0;v<=MAXP;v+=5){ var y=yOf(v); c.strokeStyle='rgba(255,255,255,0.12)'; c.beginPath(); c.moveTo(mx,y); c.lineTo(mx+mw,y); c.stroke();
+      c.fillStyle='#6b809e'; c.fillText(v,mx-6,y+3); }
+    // fill to RAP
+    var yc=yOf(r.p), col=rapZoneColor(r.p);
+    var grd=c.createLinearGradient(0,yBot,0,yc); grd.addColorStop(0,col); grd.addColorStop(1,col);
+    c.save(); roundRect(c,mx,yTop,mw,yBot-yTop,8); c.clip();
+    c.globalAlpha=0.85; c.fillStyle=col; c.fillRect(mx,yc,mw,yBot-yc); c.globalAlpha=1;
+    // range band (lo–hi) lighter
+    c.globalAlpha=0.25; c.fillStyle='#ffffff'; c.fillRect(mx,yOf(r.hi),mw,yOf(r.lo)-yOf(r.hi)); c.globalAlpha=1;
+    c.restore();
+    // surface line
+    c.strokeStyle=col; c.lineWidth=2.5; c.beginPath(); c.moveTo(mx,yc); c.lineTo(mx+mw,yc); c.stroke();
+    // labels
+    c.textAlign='center'; c.fillStyle='#9bb0cc'; c.font='11px '+"'Malgun Gothic',sans-serif"; c.fillText('추정 RAP',mx+mw/2,yTop-14);
+    c.fillStyle=col; c.font='700 22px ui-monospace,monospace'; c.fillText(r.p+'',mx+mw/2,yBot+26);
+    c.fillStyle='#6b809e'; c.font='10px ui-monospace,monospace'; c.fillText(r.lo+'–'+r.hi+' mmHg',mx+mw/2,yBot+40);
+
+    // ----- VExUS grade badge (right) -----
+    var bx=W*0.66, by=H/2-6, R=66;
+    c.beginPath(); c.arc(bx,by,R,0,Math.PI*2); c.fillStyle=solid(gc[0]); c.globalAlpha=0.5; c.fill(); c.globalAlpha=1;
+    c.beginPath(); c.arc(bx,by,R,0,Math.PI*2); c.strokeStyle=gc[2]; c.lineWidth=3; c.stroke();
+    c.fillStyle=gc[2]; c.textAlign='center';
+    c.font='11px '+"'Malgun Gothic',sans-serif"; c.fillText('VExUS',bx,by-30);
+    c.font='700 52px ui-monospace,monospace'; c.fillText(g+'',bx,by+18);
+    c.fillStyle='#cbd6e6'; c.font='12px '+"'Malgun Gothic',sans-serif"; c.fillText(gc[3],bx,by+R+22);
+
+    // connector text
+    c.fillStyle='#6b809e'; c.font='10px '+"'Malgun Gothic',sans-serif"; c.textAlign='center';
+    c.fillText('정맥울혈 ↑  →  우심방압 ↑', (mx+mw+bx)/2 - 10, H-10);
+  }
+  function roundRect(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+  // resolve CSS var soft colors to rgba-ish for fill (approx via element)
+  var _probe=document.createElement('div'); document.body.appendChild(_probe);
+  function solid(cssvar){ _probe.style.color=cssvar; return getComputedStyle(_probe).color; }
+
+  // ---------- render ----------
+  function segClass(v){ return 'on-'+v; }
+  function setSeg(group,val){
+    document.querySelectorAll('#seg-'+group+' button').forEach(function(b){
+      b.className=''; if(b.getAttribute('data-v')===val) b.classList.add(segClass(val));
+    });
+  }
+  function tag(id,level){ var e=document.getElementById(id); e.className='sevtag '+level; e.textContent=level==='norm'?'정상':level==='mild'?'경증':'중증'; }
+
+  function render(){
+    var gr=grade(), r=estRAP(), ns=nSevere(), pl=pvLevel(st.pf);
+
+    // input tags
+    tag('tag-hv',st.hv); tag('tag-pv',pl); tag('tag-irv',st.irv);
+    setSeg('hv',st.hv); setSeg('irv',st.irv);
+
+    // waveforms
+    drawHV(); drawPV(); drawIRV(); drawHero();
+
+    // IVC note
+    document.getElementById('ivc-note').innerHTML = (st.ivc>=2.0?'IVC ≥2.0 cm → <b style="color:var(--warn)">관문 통과</b>, 도플러 평가 적용':'IVC &lt;2.0 cm → <b style="color:var(--ok)">Grade 0</b> (도플러 무관)');
+
+    // duo
+    var dg=document.getElementById('d-grade'); dg.textContent=gr; dg.style.color=GC[gr][2];
+    document.getElementById('d-grade-l').textContent=GC[gr][3];
+    var dr=document.getElementById('d-rap'); dr.textContent=r.p; dr.style.color=rapZoneColor(r.p);
+
+    // chain
+    setV('o-gate', st.ivc>=2.0?('예 · '+st.ivc.toFixed(1)+' cm'):('아니오 · '+st.ivc.toFixed(1)+' cm'), st.ivc>=2.0?'mild':'norm');
+    setV('o-ase', aseRAP().t, 'na');
+    setV('o-hv', st.hv==='norm'?'정상 S≥D':st.hv==='mild'?'경증 S<D':'중증 S역전', st.hv);
+    setV('o-pv', pl==='norm'?('정상 <30%'):pl==='mild'?('경증 30–49%'):('중증 ≥50%'), pl);
+    document.getElementById('o-pf-l').textContent='PF '+Math.round(st.pf)+'%';
+    setV('o-irv', st.irv==='norm'?'정상 연속':st.irv==='mild'?'경증 2상':'중증 1상', st.irv);
+    setV('o-nsev', ns+' / 3', ns===0?'norm':ns===1?'mild':'sev');
+    setV('o-grade', 'Grade '+gr, gr===0?'norm':gr===1?'mild':gr===2?'mild':'sev');
+
+    // verdict
+    var box=document.getElementById('verdict'), gc=GC[gr];
+    box.style.background=gc[0]; box.style.borderColor=gc[1];
+    var V={
+      0:['VExUS 0 · 울혈 없음','정맥울혈 소견 없음','IVC가 2.0 cm 미만으로 관문을 통과하지 않습니다. 전신 정맥울혈의 근거가 없으며 RAP은 정상~경도 범위로 추정됩니다.'],
+      1:['VExUS 1 · 경도','경도 정맥울혈','IVC는 확장(≥2.0 cm)됐으나 중증 도플러 패턴이 없습니다. RAP 상승이 시사되지만 울혈은 경미하며, 단독으로 적극적 제거(decongestion) 근거로 삼기엔 약합니다.'],
+      2:['VExUS 2 · 중등도','중등도 정맥울혈','IVC 확장 + 중증 패턴 1개. 장기(간·문맥 또는 신장) 정맥울혈이 시작된 상태로, 임상 맥락과 함께 감압(이뇨 등)을 고려하고 재평가합니다.'],
+      3:['VExUS 3 · 중증','중증 정맥울혈','IVC 확장 + 중증 패턴 ≥2개. 현저한 전신 정맥울혈로 급성 신손상·예후 악화와 연관됩니다. 적극적 감압과 원인(우심부전 등) 교정이 필요합니다.']
+    };
+    var v=V[gr];
+    document.getElementById('v-flag').textContent=v[0]; document.getElementById('v-flag').style.color=gc[1];
+    document.getElementById('v-title').textContent=v[1];
+    document.getElementById('v-desc').textContent=v[2];
+
+    // recs
+    var recs=[];
+    recs.push(['RAP','추정 우심방압 ≈ <b>'+r.p+' mmHg</b> ('+r.lo+'–'+r.hi+'). '+(gr>=1?'IVC plethoric 전제라 상승 소견 — 정확한 값은 중심정맥압으로 확인하세요.':'IVC 크기·허탈로 추정한 ASE 값입니다.')]);
+    if(gr===0) recs.push(['해석','정맥울혈 없음. 저관류가 있다면 울혈보다 전부하 부족·혈관확장 등을 고려합니다.']);
+    if(gr===1) recs.push(['해석','경도 울혈. 신기능·소변량·임상 경과와 함께 해석하고, 과도한 이뇨보다 추세 관찰을 우선합니다.']);
+    if(gr>=2){
+      recs.push(['감압','중증 패턴 '+ns+'개 — 용적 과부하가 확인되면 이뇨/초여과로 감압을 고려하고 24–48h 내 VExUS 재평가로 반응을 추적합니다.']);
+      recs.push(['원인','우심부전·폐고혈압·삼첨판 역류·심낭질환 등 후방 울혈 원인을 함께 평가합니다.']);
+    }
+    if(st.hv==='sev') recs.push(['간정맥','S 역전 — 수축기 전방 흐름이 소실된 중증 소견(삼첨판 역류 동반 시 과대평가 주의).']);
+    if(st.pf>=50) recs.push(['문맥','PF '+Math.round(st.pf)+'% (≥50%) — 문맥 박동성 증가, 간·장 울혈을 시사합니다.']);
+    if(st.irv==='sev') recs.push(['신정맥','Monophasic(D-only) — 신정맥울혈의 중증 패턴으로 울혈성 신손상 위험과 관련됩니다.']);
+    recs.push(['주의','VExUS는 울혈 중증도 도구입니다. 파형은 심박·전부하·기술적 요인에 영향받으며, 치료는 관류·신기능·임상을 종합해 결정합니다.']);
+
+    var ul=document.getElementById('rec-list'); ul.innerHTML='';
+    recs.forEach(function(x){ var li=document.createElement('li'); li.innerHTML='<span class="pill">'+x[0]+'</span>'+x[1]; ul.appendChild(li); });
+  }
+  function setV(id,txt,cls){ var e=document.getElementById(id); e.textContent=txt; e.className='v'+(cls?' '+cls:''); }
+
+  // ---------- bindings ----------
+  function bindNum(key,slId,nbId,dp){
+    var sl=document.getElementById(slId), nb=document.getElementById(nbId);
+    function set(v){ st[key]=v; sl.value=v; nb.value=v.toFixed(dp); render(); }
+    sl.addEventListener('input',function(){ set(parseFloat(this.value)); });
+    nb.addEventListener('input',function(){ var v=parseFloat(this.value); if(!isNaN(v)){ st[key]=v; sl.value=v; render(); } });
+    nb.addEventListener('change',function(){ var v=parseFloat(this.value); if(isNaN(v)){ this.value=st[key].toFixed(dp); return; } set(v); });
+    sl.value=st[key]; nb.value=st[key].toFixed(dp);
+  }
+  bindNum('ivc','sl-ivc','nb-ivc',1);
+  bindNum('col','sl-col','nb-col',0);
+  bindNum('pf','sl-pf','nb-pf',0);
+  document.querySelectorAll('input[type=number]').forEach(function(i){ i.setAttribute('inputmode','decimal'); });
+
+  ['hv','irv'].forEach(function(grp){
+    document.querySelectorAll('#seg-'+grp+' button').forEach(function(b){
+      b.addEventListener('click',function(){ st[grp]=this.getAttribute('data-v'); render(); });
+    });
+  });
+
+  // presets
+  var PRE={
+    g0:  {ivc:1.5,col:70,hv:'norm',pf:15,irv:'norm'},
+    g1:  {ivc:2.3,col:20,hv:'mild',pf:35,irv:'mild'},
+    g2:  {ivc:2.4,col:15,hv:'sev', pf:40,irv:'mild'},
+    g3:  {ivc:2.6,col:10,hv:'sev', pf:70,irv:'sev'},
+    diur:{ivc:1.9,col:55,hv:'mild',pf:25,irv:'norm'}
+  };
+  document.querySelectorAll('.presets button').forEach(function(b){
+    b.addEventListener('click',function(){
+      var o=PRE[this.getAttribute('data-p')]; if(!o) return;
+      st.ivc=o.ivc; st.col=o.col; st.hv=o.hv; st.pf=o.pf; st.irv=o.irv;
+      document.getElementById('sl-ivc').value=o.ivc; document.getElementById('nb-ivc').value=o.ivc.toFixed(1);
+      document.getElementById('sl-col').value=o.col; document.getElementById('nb-col').value=o.col.toFixed(0);
+      document.getElementById('sl-pf').value=o.pf; document.getElementById('nb-pf').value=o.pf.toFixed(0);
+      render();
+    });
+  });
+
+  window.addEventListener('resize',render);
+  render();
+})();
+</script>
+</body>
+</html>
