@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>혈역학 프로파일 해석 시뮬레이터 · 쇼크 분류</title>
+<style>
+  :root{
+    --bg:#0e1726; --panel:#16233a; --panel-2:#1d2f4d;
+    --line:rgba(255,255,255,0.10); --line-strong:rgba(255,255,255,0.22);
+    --txt:#e8eef7; --txt-dim:#9bb0cc; --txt-faint:#6b809e;
+    --accent:#4aa3ff; --accent-soft:#1d3a5f;
+    --ok:#37d39b; --ok-soft:#0f3a2c;
+    --warn:#ffb547; --warn-soft:#3a2a0c;
+    --danger:#ff6b6b; --danger-soft:#3e1414;
+    --purple:#b98cff; --purple-soft:#2a1d47;
+    --radius:12px; --radius-sm:8px;
+    --mono:'SF Mono',ui-monospace,'Cascadia Code',Menlo,Consolas,monospace;
+    --sans:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',-apple-system,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--bg);color:var(--txt);font-family:var(--sans);line-height:1.6;padding:24px 16px 56px;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1060px;margin:0 auto;}
+  header{margin-bottom:16px;}
+  .eyebrow{font-size:12px;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);font-weight:600;margin:0 0 6px;}
+  h1{font-size:25px;font-weight:600;margin:0 0 6px;letter-spacing:-0.01em;}
+  .sub{color:var(--txt-dim);font-size:14px;margin:0;max-width:820px;}
+  a.back{color:var(--txt-faint);font-size:13px;text-decoration:none;}
+  a.back:hover{color:var(--accent);}
+
+  .completeness{display:flex;align-items:center;gap:12px;background:var(--panel);border:0.5px solid var(--line);border-radius:var(--radius-sm);padding:10px 14px;margin:14px 0 18px;font-size:13px;color:var(--txt-dim);}
+  .completeness .bar{flex:1;height:6px;border-radius:3px;background:var(--line-strong);overflow:hidden;}
+  .completeness .bar span{display:block;height:100%;background:var(--accent);transition:width .2s;}
+  .completeness .pct{font-family:var(--mono);font-weight:600;color:var(--txt);min-width:42px;text-align:right;}
+
+  /* monitor gauges */
+  .monitor{background:#0a1320;border:0.5px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:16px;}
+  .monitor .mhead{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--txt-faint);margin-bottom:8px;letter-spacing:.04em;}
+  .gauges{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+  @media(max-width:720px){.gauges{grid-template-columns:repeat(2,1fr);}}
+  .gauge{text-align:center;}
+  .gauge canvas{width:100%;max-width:150px;height:120px;display:block;margin:0 auto;}
+  .gauge .glabel{font-size:12px;color:var(--txt-dim);margin-top:-6px;}
+  .gauge .gunit{font-size:10px;color:var(--txt-faint);}
+
+  .layout{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;}
+  @media(max-width:840px){.layout{grid-template-columns:1fr;}}
+
+  .card{background:var(--panel);border:0.5px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px;}
+  .card h3{font-size:12px;text-transform:uppercase;letter-spacing:0.10em;color:var(--txt-faint);margin:0 0 14px;font-weight:600;}
+  .card h3 .req{color:var(--danger);}
+
+  .field{margin-bottom:14px;}
+  .field.missing .name{color:var(--warn);}
+  .field .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;gap:8px;}
+  .field .name{font-size:13.5px;color:var(--txt-dim);}
+  .field .name small{color:var(--txt-faint);font-size:11.5px;}
+  .field .numbox{display:flex;align-items:center;gap:4px;}
+  .field input[type=number]{
+    width:74px;background:var(--panel-2);border:0.5px solid var(--line-strong);border-radius:6px;
+    color:var(--txt);font-family:var(--mono);font-size:14px;font-weight:600;padding:4px 6px;text-align:right;
+  }
+  .field input[type=number]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft);}
+  .field .unit{font-size:11px;color:var(--txt-faint);min-width:64px;}
+  .field input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:2px;background:var(--line-strong);outline:none;cursor:pointer;}
+  .field input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:17px;height:17px;border-radius:50%;background:var(--accent);border:2px solid var(--bg);cursor:pointer;}
+  .field input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;background:var(--accent);border:2px solid var(--bg);cursor:pointer;}
+
+  .subtle{font-size:12px;color:var(--txt-faint);margin:2px 0 10px;}
+  .hint{font-size:11.5px;color:var(--txt-faint);margin-top:-2px;line-height:1.5;}
+  .hint b{color:var(--txt-dim);font-family:var(--mono);}
+  .hint .flag-warn{color:var(--warn);}
+  .inline2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .mini{display:flex;align-items:center;gap:6px;}
+  .mini label{font-size:12.5px;color:var(--txt-dim);flex:1;}
+  .mini input[type=number]{width:64px;background:var(--panel-2);border:0.5px solid var(--line-strong);border-radius:6px;color:var(--txt);font-family:var(--mono);font-size:13px;padding:4px 6px;text-align:right;}
+  .btn-sm{font-family:var(--sans);font-size:12.5px;background:var(--accent-soft);color:#cfe6ff;border:0.5px solid var(--accent);border-radius:6px;padding:6px 10px;cursor:pointer;}
+
+  details.swan{margin-top:2px;}
+  details.swan summary{cursor:pointer;font-size:12.5px;color:var(--accent);list-style:none;padding:6px 0;}
+  details.swan summary::-webkit-details-marker{display:none;}
+  details.swan summary::before{content:'▸ ';color:var(--txt-faint);}
+  details.swan[open] summary::before{content:'▾ ';}
+
+  /* results */
+  .verdict-box{border-radius:var(--radius);padding:16px;margin-bottom:14px;border:1px solid;}
+  .verdict-box .flag{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px;opacity:.9;}
+  .verdict-box .title{font-size:22px;font-weight:600;margin:0 0 6px;line-height:1.25;}
+  .verdict-box .desc{font-size:13.5px;line-height:1.55;opacity:.95;}
+
+  .frames{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+  .frames .f{background:var(--panel-2);border-radius:var(--radius-sm);padding:9px 10px;text-align:center;border:0.5px solid var(--line);}
+  .frames .f .l{font-size:10.5px;color:var(--txt-faint);margin-bottom:3px;}
+  .frames .f .b{font-size:14px;font-weight:600;}
+
+  /* quadrant map */
+  canvas#quad{width:100%;max-width:440px;height:300px;display:block;margin:0 auto;background:#0a1320;border-radius:var(--radius-sm);}
+  .quad-cap{font-size:11.5px;color:var(--txt-faint);margin-top:8px;text-align:center;line-height:1.5;}
+
+  .chain .row{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;border-bottom:0.5px solid var(--line);}
+  .chain .row:last-child{border-bottom:none;}
+  .chain .k{font-size:12.5px;color:var(--txt-dim);}
+  .chain .k small{color:var(--txt-faint);}
+  .chain .v{font-size:16px;font-weight:600;font-family:var(--mono);}
+  .chain .v small{font-size:11px;color:var(--txt-faint);font-weight:400;font-family:var(--sans);}
+  .chain .v.low{color:var(--warn);} .chain .v.crit{color:var(--danger);} .chain .v.high{color:var(--purple);} .chain .v.norm{color:var(--ok);} .chain .v.na{color:var(--txt-faint);}
+  .chain .ref{font-size:10.5px;color:var(--txt-faint);}
+
+  .rec{background:var(--panel);border:0.5px solid var(--line);border-radius:var(--radius);padding:15px;margin-bottom:14px;}
+  .rec h4{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);margin:0 0 10px;}
+  .rec ul{margin:0;padding-left:0;list-style:none;}
+  .rec li{font-size:13px;color:var(--txt-dim);margin-bottom:8px;line-height:1.5;}
+  .rec li b{color:var(--txt);}
+  .rec .pill{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:20px;margin-right:6px;background:var(--accent-soft);color:#cfe6ff;}
+
+  .presets{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 4px;padding-top:14px;border-top:0.5px solid var(--line);}
+  .presets .legend{flex-basis:100%;font-size:12px;color:var(--txt-faint);margin-bottom:2px;}
+  .presets button{flex:1;min-width:140px;font-family:var(--sans);font-size:13px;font-weight:500;background:transparent;color:var(--txt);border:0.5px solid var(--line-strong);border-radius:var(--radius-sm);padding:9px 12px;cursor:pointer;transition:.12s;}
+  .presets button:hover{background:var(--panel-2);border-color:var(--accent);}
+
+  footer{margin-top:22px;font-size:12px;color:var(--txt-faint);line-height:1.75;}
+  footer code{font-family:var(--mono);color:var(--txt-dim);}
+  footer .disc{margin-top:10px;color:var(--txt-faint);border-top:0.5px solid var(--line);padding-top:10px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="back" href="index.html">← 시뮬레이터 목록</a>
+    <p class="eyebrow" style="margin-top:8px;">중환자·심부전 · 혈역학 해석</p>
+    <h1>혈역학 프로파일 해석 시뮬레이터 — 쇼크 분류</h1>
+    <p class="sub">동맥압·ClearSight·FloTrac(비·최소침습) 또는 <b>Swan-Ganz</b>로 얻은 CO·SV·SVR·MAP 등을 입력하면 CI·SVI·SVRI·<b>CPO·PAPi·PVR</b>가 계산되고, 쇼크 4형(cardiogenic·hypovolemic·distributive·obstructive)과 <b>Forrester·Nohria·SCAI</b> 분류로 자동 해석해 다음 치료 방향을 제시합니다. 초심자의 수치 해석을 돕는 교육 도구입니다.</p>
+  </header>
+
+  <div class="monitor">
+    <div class="mhead"><span>HEMODYNAMIC MONITOR</span><span id="mon-mode">core</span></div>
+    <div class="gauges">
+      <div class="gauge"><canvas id="g-co" width="150" height="120"></canvas><div class="glabel">CO <span class="gunit">L/min</span></div></div>
+      <div class="gauge"><canvas id="g-sv" width="150" height="120"></canvas><div class="glabel">SV <span class="gunit">mL</span></div></div>
+      <div class="gauge"><canvas id="g-map" width="150" height="120"></canvas><div class="glabel">MAP <span class="gunit">mmHg</span></div></div>
+      <div class="gauge"><canvas id="g-svr" width="150" height="120"></canvas><div class="glabel">SVR <span class="gunit">dyn·s·cm⁻⁵</span></div></div>
+    </div>
+  </div>
+
+  <div class="completeness">
+    <span>입력 완결성</span>
+    <div class="bar"><span id="comp-bar" style="width:0%"></span></div>
+    <span class="pct" id="comp-pct">0%</span>
+    <span id="comp-msg" style="color:var(--txt-faint);"></span>
+  </div>
+
+  <div class="layout">
+    <!-- INPUTS -->
+    <div class="col-in">
+      <div class="card">
+        <h3>1 · 핵심 (동맥압·ClearSight·FloTrac) <span class="req">*</span></h3>
+        <div class="field" data-req="map">
+          <div class="top"><span class="name">MAP <small>평균 동맥압</small></span>
+            <span class="numbox"><input type="number" id="nb-map" step="1"><span class="unit">mmHg</span></span></div>
+          <input type="range" id="sl-map" min="40" max="140" step="1">
+        </div>
+        <div class="field" data-req="co">
+          <div class="top"><span class="name">CO <small>심박출량</small></span>
+            <span class="numbox"><input type="number" id="nb-co" step="0.1"><span class="unit">L/min</span></span></div>
+          <input type="range" id="sl-co" min="1.0" max="12" step="0.1">
+        </div>
+        <div class="field" data-req="sv">
+          <div class="top"><span class="name">SV <small>1회 박출량</small></span>
+            <span class="numbox"><input type="number" id="nb-sv" step="1"><span class="unit">mL</span></span></div>
+          <input type="range" id="sl-sv" min="15" max="130" step="1">
+        </div>
+        <div class="field" data-req="hr">
+          <div class="top"><span class="name">HR <small>심박수</small></span>
+            <span class="numbox"><input type="number" id="nb-hr" step="1"><span class="unit">bpm</span></span></div>
+          <input type="range" id="sl-hr" min="30" max="180" step="1">
+        </div>
+        <div class="field" data-req="svr">
+          <div class="top"><span class="name">SVR <small>전신혈관저항</small></span>
+            <span class="numbox"><input type="number" id="nb-svr" step="10"><span class="unit">dyn·s·cm⁻⁵</span></span></div>
+          <input type="range" id="sl-svr" min="200" max="2800" step="10">
+        </div>
+        <div class="hint" id="cons-hint"></div>
+      </div>
+
+      <div class="card">
+        <h3>2 · 체표면적(BSA) <span class="req">*</span></h3>
+        <div class="field" data-req="bsa" style="margin-bottom:8px;">
+          <div class="top"><span class="name">BSA</span>
+            <span class="numbox"><input type="number" id="nb-bsa" step="0.01"><span class="unit">m²</span></span></div>
+          <input type="range" id="sl-bsa" min="1.3" max="2.4" step="0.01">
+        </div>
+        <div class="subtle" style="margin-top:0;">직접 입력하거나 키·몸무게로 계산(Mosteller):</div>
+        <div class="inline2">
+          <div class="mini"><label>키</label><input type="number" id="hw-h" placeholder="cm"><span class="unit">cm</span></div>
+          <div class="mini"><label>몸무게</label><input type="number" id="hw-w" placeholder="kg"><span class="unit">kg</span></div>
+        </div>
+        <button class="btn-sm" id="calc-bsa" style="margin-top:8px;">→ BSA 계산해서 채우기</button>
+      </div>
+
+      <div class="card">
+        <h3>3 · Swan-Ganz · 관류 지표 (선택)</h3>
+        <div class="subtle" style="margin-top:0;">입력하면 Forrester·Nohria·SCAI 분류와 CPO·PAPi·PVR이 정밀해집니다.</div>
+        <details class="swan" open>
+          <summary>충만압 · 폐동맥압</summary>
+          <div class="field" style="margin-top:12px;" data-opt="cvp">
+            <div class="top"><span class="name">CVP / RAP <small>우심방압</small></span>
+              <span class="numbox"><input type="number" id="nb-cvp" step="1"><span class="unit">mmHg</span></span></div>
+            <input type="range" id="sl-cvp" min="0" max="30" step="1">
+          </div>
+          <div class="field" data-opt="pcwp">
+            <div class="top"><span class="name">PCWP <small>폐모세혈관쐐기압</small></span>
+              <span class="numbox"><input type="number" id="nb-pcwp" step="1"><span class="unit">mmHg</span></span></div>
+            <input type="range" id="sl-pcwp" min="2" max="40" step="1">
+          </div>
+          <div class="inline2">
+            <div class="mini"><label>PA 수축기</label><input type="number" id="hw-pas" placeholder="mmHg"><span class="unit">mmHg</span></div>
+            <div class="mini"><label>PA 이완기</label><input type="number" id="hw-pad" placeholder="mmHg"><span class="unit">mmHg</span></div>
+          </div>
+        </details>
+        <details class="swan" open>
+          <summary>관류·대사 지표</summary>
+          <div class="field" style="margin-top:12px;" data-opt="svo2">
+            <div class="top"><span class="name">SvO₂ <small>혼합정맥 산소포화도</small></span>
+              <span class="numbox"><input type="number" id="nb-svo2" step="1"><span class="unit">%</span></span></div>
+            <input type="range" id="sl-svo2" min="30" max="90" step="1">
+          </div>
+          <div class="field" style="margin-bottom:2px;" data-opt="lac">
+            <div class="top"><span class="name">젖산 (lactate)</span>
+              <span class="numbox"><input type="number" id="nb-lac" step="0.1"><span class="unit">mmol/L</span></span></div>
+            <input type="range" id="sl-lac" min="0.5" max="12" step="0.1">
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="col-out">
+      <div class="verdict-box" id="verdict">
+        <div class="flag" id="v-flag">—</div>
+        <div class="title" id="v-title">—</div>
+        <div class="desc" id="v-desc">수치를 입력하면 혈역학 프로파일이 분류됩니다.</div>
+      </div>
+
+      <div class="frames">
+        <div class="f"><div class="l">Forrester</div><div class="b" id="fr-forr">—</div></div>
+        <div class="f"><div class="l">Nohria-Stevenson</div><div class="b" id="fr-noh">—</div></div>
+        <div class="f"><div class="l">SCAI stage</div><div class="b" id="fr-scai">—</div></div>
+      </div>
+
+      <div class="card">
+        <h3>사분면 맵 — 관류(CI) × 울혈(PCWP)</h3>
+        <canvas id="quad" width="440" height="300"></canvas>
+        <div class="quad-cap" id="quad-cap">warm/cold(관류) × dry/wet(울혈)로 위치를 표시합니다. PCWP 미입력 시 CI×SVR 쇼크 맵으로 전환됩니다.</div>
+      </div>
+
+      <div class="card">
+        <h3>계산값</h3>
+        <div class="chain">
+          <div class="row"><span class="k">CI <small>= CO / BSA</small></span><span class="v" id="o-ci">—</span><span class="ref">정상 2.5–4.0</span></div>
+          <div class="row"><span class="k">SVI <small>= SV / BSA</small></span><span class="v" id="o-svi">—</span><span class="ref">정상 33–47</span></div>
+          <div class="row"><span class="k">SVRI <small>= SVR × BSA</small></span><span class="v" id="o-svri">—</span><span class="ref">정상 1900–2400</span></div>
+          <div class="row"><span class="k">CPO <small>= MAP·CO / 451</small></span><span class="v" id="o-cpo">—</span><span class="ref">정상 0.8–1.1 · 위험 &lt;0.6</span></div>
+          <div class="row"><span class="k">PAPi <small>= (PAs−PAd)/CVP</small></span><span class="v" id="o-papi">—</span><span class="ref">정상 &gt;2 · RV부전 &lt;0.9</span></div>
+          <div class="row"><span class="k">PVR <small>= (mPAP−PCWP)/CO</small></span><span class="v" id="o-pvr">—</span><span class="ref">정상 &lt;2 WU</span></div>
+        </div>
+      </div>
+
+      <div class="rec" id="rec-card">
+        <h4>해석 근거 · 다음 단계</h4>
+        <ul id="rec-list"><li>수치를 입력하세요.</li></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="presets">
+    <span class="legend">시나리오 프리셋 — 클릭하면 대표 수치가 채워집니다</span>
+    <button data-p="normal">정상</button>
+    <button data-p="photo">사진 예시 (핵심만)</button>
+    <button data-p="cardiogenic">Cardiogenic (cold-wet)</button>
+    <button data-p="hypovolemic">Hypovolemic</button>
+    <button data-p="septic">Distributive (septic)</button>
+    <button data-p="obstructive">Obstructive / RV (PE)</button>
+    <button data-p="mixed">Mixed (septic+cardiac)</button>
+  </div>
+
+  <footer>
+    산출: <code>CI = CO/BSA</code> · <code>SVI = SV/BSA</code> · <code>SVRI = SVR·BSA</code> · <code>CPO = MAP·CO/451</code> · <code>PAPi = (PAs−PAd)/CVP</code> · <code>PVR = (mPAP−PCWP)/CO</code> (mPAP = (PAs+2·PAd)/3).
+    임계값: MAP &lt;65 저혈압 · CI &lt;2.2 저관류(무보조 &lt;1.8) · SVR 800–1200 정상(&gt;1200 수축·&lt;800 확장) · PCWP &gt;18 울혈 · CVP 정상 2–6 · SvO₂ 정상 65–80(&lt;60 저관류) · CPO &lt;0.6 W 예후불량 · PAPi &lt;0.9 RV부전.
+    분류: <code>Forrester</code>(CI 2.2 × PCWP 18 → I·II·III·IV) · <code>Nohria</code>(warm/cold × dry/wet → A·B·C·L) · <code>SCAI</code>(A 위험–B 시작–C 전형–D 악화–E 극단).
+    <div class="disc">교육·의사결정 보조 도구입니다. 실제 쇼크는 흔히 mixed이며 단일 수치가 아니라 젖산·SvO₂·소변량·신체진찰·심초음파·경과를 통합해 판단해야 합니다. SCAI stage는 신체진찰·기계보조·경과 정보 없이 입력값만으로 추정한 근사치이며 치료 안내는 처방이 아닌 교육적 방향입니다. 임계값은 SCAI 2022·표준 혈역학 참고치를 따랐습니다.</div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  var st = { map:85, co:5.5, sv:75, hr:73, svr:1050, bsa:1.9,
+             cvp:5, pcwp:10, pas:26, pad:10, svo2:72, lac:1.0 };
+  var touched = {};
+  var REQUIRED = ['map','co','sv','hr','svr','bsa'];
+  var OPT = ['cvp','pcwp','pas','pad','svo2','lac'];
+
+  var NUM = { map:{d:0}, co:{d:1}, sv:{d:0}, hr:{d:0}, svr:{d:0}, bsa:{d:2},
+              cvp:{d:0}, pcwp:{d:0}, pas:{d:0}, pad:{d:0}, svo2:{d:0}, lac:{d:1} };
+  var BOUND = { map:[30,180], co:[0.5,15], sv:[10,180], hr:[20,220], svr:[100,4000], bsa:[0.7,3.3],
+                cvp:[0,40], pcwp:[1,50], pas:[8,120], pad:[2,80], svo2:[20,95], lac:[0.2,25] };
+  function fmt(k,v){ return v.toFixed(NUM[k].d); }
+  function clampK(k,v){ var b=BOUND[k]; return b?Math.min(Math.max(v,b[0]),b[1]):v; }
+
+  function bind(key){
+    var sl=document.getElementById('sl-'+key), nb=document.getElementById('nb-'+key);
+    if(sl) sl.addEventListener('input',function(){
+      st[key]=parseFloat(this.value); if(nb) nb.value=fmt(key,st[key]); touched[key]=true; render();
+    });
+    if(nb){
+      nb.addEventListener('input',function(){
+        var v=parseFloat(this.value); if(isNaN(v)) return;
+        st[key]=v; if(sl) sl.value=v; touched[key]=true; render();
+      });
+      nb.addEventListener('change',function(){
+        var v=parseFloat(this.value);
+        if(isNaN(v)){ this.value=fmt(key,st[key]); return; }
+        v=clampK(key,v); st[key]=v; this.value=fmt(key,v); if(sl) sl.value=v; touched[key]=true; render();
+      });
+    }
+    if(sl) sl.value=st[key];
+    if(nb) nb.value=fmt(key,st[key]);
+  }
+  ['map','co','sv','hr','svr','bsa','cvp','pcwp','svo2','lac'].forEach(bind);
+  document.querySelectorAll('input[type=number]').forEach(function(i){ i.setAttribute('inputmode','decimal'); });
+
+  // PA systolic/diastolic mini-inputs
+  function bindMini(id,key){
+    var el=document.getElementById(id); if(!el) return;
+    el.value = st[key];
+    el.addEventListener('input',function(){ var v=parseFloat(this.value); if(isNaN(v)){return;} st[key]=v; touched[key]=true; render(); });
+    el.addEventListener('change',function(){ var v=parseFloat(this.value); if(isNaN(v)){this.value=fmt(key,st[key]);return;} st[key]=clampK(key,v); this.value=st[key]; touched[key]=true; render(); });
+  }
+  bindMini('hw-pas','pas'); bindMini('hw-pad','pad');
+
+  document.getElementById('calc-bsa').addEventListener('click',function(){
+    var h=parseFloat(document.getElementById('hw-h').value), w=parseFloat(document.getElementById('hw-w').value);
+    if(isNaN(h)||isNaN(w)||h<=0||w<=0) return;
+    var bsa=Math.sqrt(h*w/3600);
+    st.bsa=Math.round(bsa*100)/100; touched.bsa=true;
+    document.getElementById('sl-bsa').value=st.bsa; document.getElementById('nb-bsa').value=fmt('bsa',st.bsa);
+    render();
+  });
+
+  // ---------- gauges ----------
+  function gaugeCtx(id){ var cv=document.getElementById(id); var ratio=window.devicePixelRatio||1;
+    var w=cv.clientWidth||150,h=120; cv.width=w*ratio; cv.height=h*ratio; var c=cv.getContext('2d'); c.setTransform(ratio,0,0,ratio,0,0); cv._w=w; cv._h=h; return c; }
+  var COLmap={ok:'#37d39b',warn:'#ffb547',danger:'#ff6b6b'};
+  function drawGauge(id,val,min,max,zones,fmtv){
+    var c=gaugeCtx(id), W=id&&document.getElementById(id)._w, H=120;
+    var cx=W/2, cy=H*0.66, r=Math.min(W*0.42,52);
+    var a0=Math.PI*0.75, a1=Math.PI*2.25;   // 135° → 405°, 270° sweep
+    c.clearRect(0,0,W,H);
+    // zone arcs
+    var prev=min;
+    zones.forEach(function(z){
+      var s=a0+(a1-a0)*((prev-min)/(max-min));
+      var e=a0+(a1-a0)*((Math.min(z.to,max)-min)/(max-min));
+      c.beginPath(); c.arc(cx,cy,r,s,e,false);
+      c.strokeStyle=COLmap[z.c]; c.lineWidth=9; c.lineCap='butt'; c.stroke();
+      prev=z.to;
+    });
+    // needle/marker
+    var vv=Math.max(min,Math.min(max,val));
+    var am=a0+(a1-a0)*((vv-min)/(max-min));
+    c.beginPath(); c.arc(cx,cy,r,am-0.02,am+0.02,false); c.strokeStyle='#fff'; c.lineWidth=13; c.stroke();
+    c.beginPath(); c.moveTo(cx,cy); c.lineTo(cx+Math.cos(am)*(r-6),cy+Math.sin(am)*(r-6));
+    c.strokeStyle='#e8eef7'; c.lineWidth=2; c.stroke();
+    c.beginPath(); c.arc(cx,cy,3,0,Math.PI*2); c.fillStyle='#e8eef7'; c.fill();
+    // center value
+    c.textAlign='center'; c.fillStyle='#e8eef7'; c.font='600 26px '+"ui-monospace,monospace";
+    c.fillText(fmtv?fmtv(val):(''+Math.round(val)), cx, cy-6);
+  }
+  var GZ={
+    co:[{to:2.5,c:'danger'},{to:4,c:'warn'},{to:8,c:'ok'},{to:10,c:'warn'},{to:12,c:'danger'}],
+    sv:[{to:35,c:'danger'},{to:60,c:'warn'},{to:100,c:'ok'},{to:130,c:'warn'}],
+    map:[{to:60,c:'danger'},{to:70,c:'warn'},{to:105,c:'ok'},{to:120,c:'warn'},{to:140,c:'danger'}],
+    svr:[{to:600,c:'danger'},{to:800,c:'warn'},{to:1200,c:'ok'},{to:1800,c:'warn'},{to:2800,c:'danger'}]
+  };
+
+  // ---------- quadrant map ----------
+  function drawQuad(ci,pcwp,hasP,svr){
+    var cv=document.getElementById('quad'); var ratio=window.devicePixelRatio||1;
+    var w=cv.clientWidth||440,h=300; cv.width=w*ratio; cv.height=h*ratio; var c=cv.getContext('2d'); c.setTransform(ratio,0,0,ratio,0,0);
+    var mL=52,mR=18,mT=18,mB=40, PW=w-mL-mR, PH=h-mT-mB;
+    c.clearRect(0,0,w,h);
+    var xAxisMax, xThr, xlab, xleft, xright, xval;
+    if(hasP){ xAxisMax=34; xThr=18; xlab='PCWP (울혈) →'; xleft='dry'; xright='wet'; xval=pcwp; }
+    else { xAxisMax=2400; xThr=1200; xlab='SVR →'; xleft='vasodil'; xright='vasoconstr'; xval=svr; }
+    // y = CI, 0.8..5, threshold 2.2 (perfusion)
+    var yMin=0.8,yMax=5.0,yThr=2.2;
+    function X(v){ return mL+PW*Math.min(Math.max(v,0),xAxisMax)/xAxisMax; }
+    function Y(v){ return mT+PH*(1-(Math.min(Math.max(v,yMin),yMax)-yMin)/(yMax-yMin)); }
+    // quadrant fills
+    var qx=X(xThr), qy=Y(yThr);
+    var fills=[['rgba(55,211,155,0.10)',mL,mT,qx-mL,qy-mT],       // warm-dry (top-left)
+               ['rgba(255,181,71,0.10)',qx,mT,mL+PW-qx,qy-mT],    // warm-wet (top-right)
+               ['rgba(185,140,255,0.10)',mL,qy,qx-mL,mT+PH-qy],   // cold-dry (bottom-left)
+               ['rgba(255,107,107,0.12)',qx,qy,mL+PW-qx,mT+PH-qy]];// cold-wet (bottom-right)
+    fills.forEach(function(f){ c.fillStyle=f[0]; c.fillRect(f[1],f[2],f[3],f[4]); });
+    // threshold lines
+    c.strokeStyle='rgba(255,255,255,0.22)'; c.lineWidth=1; c.setLineDash([5,4]);
+    c.beginPath(); c.moveTo(qx,mT); c.lineTo(qx,mT+PH); c.stroke();
+    c.beginPath(); c.moveTo(mL,qy); c.lineTo(mL+PW,qy); c.stroke(); c.setLineDash([]);
+    // axes
+    c.strokeStyle='rgba(255,255,255,0.30)'; c.lineWidth=1;
+    c.beginPath(); c.moveTo(mL,mT); c.lineTo(mL,mT+PH); c.lineTo(mL+PW,mT+PH); c.stroke();
+    // labels
+    c.fillStyle='#9bb0cc'; c.font='11px '+"ui-monospace,monospace";
+    c.textAlign='center'; c.fillText(xlab, mL+PW/2, h-8);
+    c.save(); c.translate(14,mT+PH/2); c.rotate(-Math.PI/2); c.fillText('CI (관류) →',0,0); c.restore();
+    c.textAlign='left'; c.fillStyle='#6b809e'; c.font='10px '+"ui-monospace,monospace";
+    if(hasP){
+      c.fillText('warm-dry',mL+4,mT+12); c.textAlign='right'; c.fillText('warm-wet',mL+PW-4,mT+12);
+      c.textAlign='left'; c.fillText('cold-dry',mL+4,mT+PH-6); c.textAlign='right'; c.fillText('cold-wet',mL+PW-4,mT+PH-6);
+    }
+    // point
+    var px=X(xval), py=Y(ci);
+    c.beginPath(); c.arc(px,py,10,0,Math.PI*2); c.fillStyle='rgba(74,163,255,0.25)'; c.fill();
+    c.beginPath(); c.arc(px,py,5.5,0,Math.PI*2); c.fillStyle='#4aa3ff'; c.strokeStyle='#fff'; c.lineWidth=2; c.fill(); c.stroke();
+  }
+
+  function compute(){
+    var bsa=Math.max(st.bsa,0.1);
+    var ci=st.co/bsa, svi=st.sv/bsa, svri=st.svr*bsa, cpo=st.map*st.co/451;
+    var mpap=(st.pas+2*st.pad)/3;
+    var papi=(touched.cvp&&st.cvp>0)?((st.pas-st.pad)/st.cvp):null;
+    var pvr=(touched.pcwp)?((mpap-st.pcwp)/Math.max(st.co,0.1)):null;
+    return {ci:ci,svi:svi,svri:svri,cpo:cpo,mpap:mpap,papi:papi,pvr:pvr};
+  }
+
+  function classify(c){
+    var hasP = touched.pcwp, hasCVP = touched.cvp, hasLac = touched.lac, hasSvo2 = touched.svo2;
+    var lowCI = c.ci<2.2, veryLowCI=c.ci<1.8, adeqCI=c.ci>=2.2, highCI=c.ci>4.0;
+    var lowSVR = st.svr<800, highSVR = st.svr>1200;
+    var hypo = st.map<65;
+    var congest = hasP ? (st.pcwp>18) : (hasCVP? st.cvp>12 : false);
+    var pcwpLow = hasP ? (st.pcwp<15) : false;
+    var cvpHigh = hasCVP ? (st.cvp>12) : false;
+    var papiLow = (c.papi!==null) && c.papi<0.9;
+    var lacHigh = hasLac ? (st.lac>2) : false;
+    var svo2Low = hasSvo2 ? (st.svo2<60) : false;
+    var hypoperf = lowCI || lacHigh || svo2Low || c.cpo<0.6;
+
+    var out={color:'ok',flag:'',title:'',desc:'',recs:[],type:'',
+             forr:'—',noh:'—',scai:'—',ci:c.ci,pcwp:st.pcwp,hasP:hasP,svr:st.svr};
+
+    // ---- primary shock type ----
+    var type;
+    if(lowSVR && lowCI){ type='mixed'; }
+    else if(lowSVR){ type='distributive'; }
+    else if(highSVR && lowCI){
+      if(hasP){
+        if(congest) type='cardiogenic';
+        else if(cvpHigh && !congest && papiLow) type='obstructive';
+        else if(pcwpLow) type='hypovolemic';
+        else type='cardiogenic';
+      } else if(hasCVP){
+        if(cvpHigh && papiLow) type='obstructive';
+        else if(st.cvp<5) type='hypovolemic';
+        else type='lowout_ambig';
+      } else type='lowout_ambig';
+    }
+    else if(lowCI && cvpHigh && papiLow) type='obstructive';
+    else if(lowCI) type='lowout_ambig';
+    else if(st.map>110 && highSVR) type='hypertensive';
+    else type='normal';
+
+    out.type=type;
+
+    var T={
+      cardiogenic:['danger','Cardiogenic','심인성 쇼크 (cardiogenic)',
+        '저심박출(CI '+c.ci.toFixed(1)+') + 고후부하(SVR '+Math.round(st.svr)+') + 충만압 상승'+(hasP?'(PCWP '+Math.round(st.pcwp)+')':'')+' — 펌프 부전이 원인인 <b>cold-wet</b> 양상입니다. 좌심실이 전방으로 못 밀어내 폐울혈이 동반됩니다.'],
+      hypovolemic:['warn','Hypovolemic','저혈량 쇼크 (hypovolemic)',
+        '저심박출 + 고후부하(보상성 혈관수축) + <b>낮은 충만압</b>'+(hasP?'(PCWP '+Math.round(st.pcwp)+', ':'(')+'CVP '+Math.round(st.cvp)+') — 전부하 부족(출혈·탈수·제3공간)이 원인입니다. 수액에 반응할 가능성이 높습니다.'],
+      distributive:['purple','Distributive','분포성 쇼크 (distributive)',
+        (highCI?'고심박출':'정상~고심박출')+'(CI '+c.ci.toFixed(1)+') + <b>낮은 SVR</b>('+Math.round(st.svr)+') — 혈관확장(패혈증·아나필락시스·신경성·혈관마비)이 원인입니다. '+(hasSvo2&&st.svo2>75?'SvO₂ 상승은 말초 산소추출 장애를 시사합니다.':'')],
+      obstructive:['danger','Obstructive / RV','폐색성 · 우심 쇼크 (obstructive/RV)',
+        '저심박출 + <b>높은 CVP</b>('+Math.round(st.cvp)+') + '+(hasP?'PCWP 비상승('+Math.round(st.pcwp)+') + ':'')+'<b>낮은 PAPi</b>'+(c.papi!==null?'('+c.papi.toFixed(1)+')':'')+' — 우심/폐순환 폐색(폐색전·우심경색·심낭압전·긴장성 기흉)을 시사합니다. 좌심 충만압이 낮게 유지되는 것이 심인성과의 감별점입니다.'],
+      mixed:['danger','Mixed','혼합 쇼크 (mixed)',
+        '<b>낮은 SVR</b>('+Math.round(st.svr)+') + <b>저심박출</b>(CI '+c.ci.toFixed(1)+') — 혈관확장과 심근억제가 겹친 상태(예: 진행된 패혈증의 심근억제, 심인성+감염)입니다. 단일 원인으로 설명되지 않으므로 두 축을 함께 교정해야 합니다.'],
+      lowout_ambig:['warn','Low output · 충만압 필요','저심박출·고후부하 — 원인 미확정',
+        '저심박출(CI '+c.ci.toFixed(1)+') + 고후부하(SVR '+Math.round(st.svr)+')로 <b>cardiogenic vs hypovolemic</b>이 갈리지 않습니다. 사진의 ClearSight/FloTrac처럼 충만압이 없으면 여기서 멈춰 <b>PCWP·CVP</b>(또는 IVC·하지거상 반응)를 확인해야 합니다.'],
+      hypertensive:['accent','High SVR · 정상 관류','고혈압·고후부하 (쇼크 아님)',
+        '관류(CI '+c.ci.toFixed(1)+')는 유지되나 MAP·SVR이 높은 후부하 과다 상태입니다. 쇼크가 아니며, 후부하가 좌심 부담을 늘릴 수 있습니다.'],
+      normal:['ok','Normal','정상 혈역학',
+        'CI '+c.ci.toFixed(1)+', SVR '+Math.round(st.svr)+', MAP '+Math.round(st.map)+' — 관류·후부하·혈압이 모두 정상 범위입니다.']
+    };
+    var t=T[type];
+    out.color=t[0]; out.flag=t[1]; out.title=t[2]; out.desc=t[3];
+
+    // ---- Forrester (needs CI + PCWP) ----
+    if(hasP){
+      var f = (c.ci>2.2)?(st.pcwp<=18?'I (정상)':'II (폐울혈)'):(st.pcwp<=18?'III (저관류)':'IV (심인성)');
+      out.forr=f;
+      // Nohria — perfusion axis is output-based (CI/CPO), not lactate
+      var cold = lowCI || c.cpo<0.6, wet = congest;
+      out.noh = wet? (cold?'C (cold-wet)':'B (warm-wet)') : (cold?'L (cold-dry)':'A (warm-dry)');
+    } else {
+      out.forr='PCWP 필요'; out.noh = hypoperf? '관류저하(cold)' : 'warm';
+    }
+
+    // ---- SCAI stage (approximate) ----
+    // SCAI (snapshot estimate) — D/E need trajectory/support; stay conservative from a single snapshot
+    var scai;
+    if(type==='normal'||type==='hypertensive'){ scai='A (위험)'; }
+    else if(hasLac && st.lac>8){ scai='E (극단)'; }
+    else if(hypoperf){ scai = ((c.cpo<0.6||veryLowCI) ? 'C–D (중증)' : 'C (전형)'); }
+    else if(hypo){ scai='B (시작)'; }
+    else { scai='A~B'; }
+    out.scai=scai;
+
+    // ---- recommendations (educational direction) ----
+    if(type==='cardiogenic'){
+      out.recs.push(['방향','펌프 지원 — <b>강심제</b>(dobutamine·milrinone) ± MAP 허용 시 <b>후부하 감소</b>, 폐울혈에 <b>이뇨</b>.']);
+      if(c.cpo<0.6) out.recs.push(['MCS 고려','CPO '+c.cpo.toFixed(2)+' W(&lt;0.6)로 예후 불량 — 불응 시 <b>기계순환보조</b>(IABP·Impella·VA-ECMO) 조기 고려.']);
+      out.recs.push(['확인','관상동맥(급성 MI)·기계적 합병증·판막을 심초음파·조영으로 배제.']);
+    } else if(type==='hypovolemic'){
+      out.recs.push(['방향','<b>수액 소생</b> 후 반응 재평가(SV·CI·젖산). 출혈이면 지혈·수혈.']);
+      out.recs.push(['확인','전부하 반응성(하지거상·호흡변이 ΔVTI)으로 추가 수액 필요성 판단.']);
+    } else if(type==='distributive'){
+      out.recs.push(['방향','<b>혈관수축제</b>(1차 norepinephrine) + 원인 치료(패혈증이면 항생제·source control).']);
+      out.recs.push(['확인','저혈량 동반 흔함 — 초기 수액과 병행, 심근억제(mixed) 여부 SvO₂·CI로 감시.']);
+    } else if(type==='obstructive'){
+      out.recs.push(['방향','<b>원인 제거</b> — 폐색전(혈전용해·색전제거), 심낭압전(심낭천자), 긴장성 기흉(감압).']);
+      out.recs.push(['주의','우심은 전부하 의존 — 과도한 수액·후부하 상승을 피하고 관류압을 유지.']);
+    } else if(type==='mixed'){
+      out.recs.push(['방향','두 축 동시 교정 — <b>norepinephrine</b>(혈관확장) + <b>강심제</b>(심근억제). SvO₂·젖산으로 반응 감시.']);
+      if(c.cpo<0.6) out.recs.push(['MCS 고려','CPO '+c.cpo.toFixed(2)+' W로 낮음 — 불응 시 기계순환보조 고려.']);
+    } else if(type==='lowout_ambig'){
+      out.recs.push(['다음 단계','<b>충만압 측정</b>(PCWP·CVP) 또는 IVC·전부하 반응성으로 cardiogenic vs hypovolemic 감별.']);
+      out.recs.push(['보조','젖산·SvO₂·소변량으로 저관류의 실재를 확인하고, 심초음파로 좌·우심 기능을 평가.']);
+    } else if(type==='hypertensive'){
+      out.recs.push(['방향','쇼크 아님 — 임상 맥락에 따라 후부하·혈압 관리, 필요 시 심부담 경감.']);
+    } else {
+      out.recs.push(['정상','쇼크·저관류 근거 없음. 임상 맥락에 따라 추적.']);
+    }
+
+    // perfusion adequacy note
+    if(hasLac||hasSvo2){
+      var perf=[];
+      if(hasLac) perf.push('젖산 '+st.lac.toFixed(1)+(st.lac>2?' (상승)':' (정상)'));
+      if(hasSvo2) perf.push('SvO₂ '+Math.round(st.svo2)+'%'+(st.svo2<60?' (저관류)':st.svo2>75?' (추출장애 가능)':' (정상)'));
+      out.recs.push(['관류 지표',perf.join(' · ')+'. CPO '+c.cpo.toFixed(2)+' W.']);
+    }
+    // mixed/ambiguity cross-check
+    if(type!=='lowout_ambig' && highSVR && lowCI && !hasP && !hasCVP){
+      out.recs.push(['함정','충만압 없이 저심박출·고SVR만으로는 진성 심인성과 저혈량을 구분할 수 없습니다.']);
+    }
+    return out;
+  }
+
+  var VCOL={ danger:['var(--danger-soft)','var(--danger)'], warn:['var(--warn-soft)','var(--warn)'],
+            ok:['var(--ok-soft)','var(--ok)'], accent:['var(--accent-soft)','var(--accent)'],
+            purple:['var(--purple-soft)','var(--purple)'] };
+
+  function cls(el,g){ el.className='v'+(g?' '+g:''); }
+
+  function render(){
+    var c=compute();
+    var r=classify(c);
+
+    // gauges
+    drawGauge('g-co', st.co, 0, 12, GZ.co, function(v){return v.toFixed(1);});
+    drawGauge('g-sv', st.sv, 0, 130, GZ.sv, function(v){return ''+Math.round(v);});
+    drawGauge('g-map', st.map, 40, 140, GZ.map, function(v){return ''+Math.round(v);});
+    drawGauge('g-svr', st.svr, 200, 2800, GZ.svr, function(v){return ''+Math.round(v);});
+    document.getElementById('mon-mode').textContent = touched.pcwp||touched.cvp ? 'Swan-Ganz' : 'core';
+
+    // consistency hint (CO vs SV*HR; SVR vs (MAP-CVP)*80/CO)
+    var coExp=st.sv*st.hr/1000;
+    var hints=[];
+    if(Math.abs(st.co-coExp)/Math.max(coExp,0.1)>0.15) hints.push('CO와 SV×HR('+coExp.toFixed(1)+') 차이 큼');
+    if(touched.cvp){ var svrExp=(st.map-st.cvp)*80/Math.max(st.co,0.1);
+      if(Math.abs(st.svr-svrExp)/Math.max(svrExp,1)>0.2) hints.push('SVR과 (MAP−CVP)·80/CO('+Math.round(svrExp)+') 차이 큼'); }
+    document.getElementById('cons-hint').innerHTML = hints.length? '<span class="flag-warn">· '+hints.join(' · ')+' — 입력 재확인</span>' : 'CO=SV·HR/1000, SVR=(MAP−CVP)·80/CO 로 상호 검증됩니다.';
+
+    // quadrant
+    drawQuad(c.ci, st.pcwp, touched.pcwp, st.svr);
+    document.getElementById('quad-cap').innerHTML = touched.pcwp
+      ? 'CI(관류) × PCWP(울혈) — 현재 위치가 Nohria 사분면을 나타냅니다.'
+      : 'PCWP 미입력 → <b>CI × SVR</b> 쇼크 맵으로 표시 중. 충만압을 넣으면 Nohria(warm/cold × dry/wet)로 전환됩니다.';
+
+    // frames
+    document.getElementById('fr-forr').textContent=r.forr;
+    document.getElementById('fr-noh').textContent=r.noh;
+    document.getElementById('fr-scai').textContent=r.scai;
+
+    // chain
+    var ci=document.getElementById('o-ci'); ci.innerHTML=c.ci.toFixed(2)+' <small>L/min/m²</small>'; cls(ci,c.ci<1.8?'crit':c.ci<2.2?'low':c.ci>4?'high':'norm');
+    var svi=document.getElementById('o-svi'); svi.innerHTML=c.svi.toFixed(0)+' <small>mL/m²</small>'; cls(svi,c.svi<33?'low':'norm');
+    var svri=document.getElementById('o-svri'); svri.innerHTML=Math.round(c.svri)+' <small>dyn·s·cm⁻⁵·m²</small>'; cls(svri,c.svri>2400?'high':c.svri<1900?'low':'norm');
+    var cpo=document.getElementById('o-cpo'); cpo.innerHTML=c.cpo.toFixed(2)+' <small>W</small>'; cls(cpo,c.cpo<0.6?'crit':c.cpo<0.8?'low':'norm');
+    var papi=document.getElementById('o-papi');
+    if(c.papi!==null){ papi.innerHTML=c.papi.toFixed(2); cls(papi,c.papi<0.9?'crit':c.papi<1.5?'low':'norm'); }
+    else { papi.innerHTML='—'; cls(papi,'na'); }
+    var pvr=document.getElementById('o-pvr');
+    if(c.pvr!==null){ pvr.innerHTML=c.pvr.toFixed(1)+' <small>WU</small>'; cls(pvr,c.pvr>3?'high':'norm'); }
+    else { pvr.innerHTML='—'; cls(pvr,'na'); }
+
+    // verdict
+    var box=document.getElementById('verdict'), col=VCOL[r.color];
+    box.style.background=col[0]; box.style.borderColor=col[1];
+    var vf=document.getElementById('v-flag'); vf.textContent=r.flag; vf.style.color=col[1];
+    document.getElementById('v-title').textContent=r.title;
+    document.getElementById('v-desc').innerHTML=r.desc;
+
+    // recs
+    var ul=document.getElementById('rec-list'); ul.innerHTML='';
+    r.recs.forEach(function(x){ var li=document.createElement('li'); li.innerHTML='<span class="pill">'+x[0]+'</span>'+x[1]; ul.appendChild(li); });
+
+    // completeness
+    var have=REQUIRED.filter(function(k){return touched[k];}).length;
+    var pct=Math.round(have/REQUIRED.length*100);
+    document.getElementById('comp-bar').style.width=pct+'%';
+    document.getElementById('comp-pct').textContent=pct+'%';
+    var names={map:'MAP',co:'CO',sv:'SV',hr:'HR',svr:'SVR',bsa:'BSA'};
+    var miss=REQUIRED.filter(function(k){return !touched[k];});
+    document.getElementById('comp-msg').textContent = miss.length? ('· 미입력: '+miss.map(function(k){return names[k];}).join(', ')) : '· 핵심 항목 입력됨';
+    document.querySelectorAll('.field[data-req]').forEach(function(f){
+      var k=f.getAttribute('data-req'); f.classList.toggle('missing', REQUIRED.indexOf(k)>=0 && !touched[k]);
+    });
+  }
+
+  // presets
+  // preset values are internally consistent: CO≈SV·HR/1000 and SVR≈(MAP−CVP)·80/CO
+  var PRE={
+    normal:     {map:88,co:5.5,sv:75,hr:73,svr:1200,bsa:1.9, cvp:5,pcwp:10,pas:26,pad:10,svo2:72,lac:1.0, swan:true},
+    photo:      {map:70,co:2.0,sv:46,hr:44,svr:2600,bsa:1.9, swan:false},
+    cardiogenic:{map:66,co:2.6,sv:30,hr:87,svr:1600,bsa:1.9, cvp:14,pcwp:26,pas:44,pad:24,svo2:48,lac:4.5, swan:true},
+    hypovolemic:{map:62,co:3.2,sv:40,hr:80,svr:1500,bsa:1.9, cvp:2,pcwp:6,pas:20,pad:8,svo2:60,lac:2.6, swan:true},
+    septic:     {map:60,co:7.6,sv:86,hr:88,svr:570,bsa:1.9, cvp:6,pcwp:10,pas:28,pad:12,svo2:78,lac:4.2, swan:true},
+    obstructive:{map:66,co:2.8,sv:37,hr:76,svr:1370,bsa:1.9, cvp:18,pcwp:9,pas:40,pad:30,svo2:52,lac:3.4, swan:true},
+    mixed:      {map:44,co:3.5,sv:42,hr:83,svr:730,bsa:1.9, cvp:12,pcwp:20,pas:34,pad:18,svo2:62,lac:5.0, swan:true}
+  };
+  function applyPreset(p){
+    var o=PRE[p]; if(!o) return;
+    ['map','co','sv','hr','svr','bsa','cvp','pcwp','pas','pad','svo2','lac'].forEach(function(k){
+      if(o[k]!==undefined){ st[k]=o[k]; }
+      var sl=document.getElementById('sl-'+k), nb=document.getElementById('nb-'+k);
+      if(sl && o[k]!==undefined) sl.value=o[k]; if(nb && o[k]!==undefined) nb.value=fmt(k,o[k]);
+    });
+    document.getElementById('hw-pas').value=o.pas!==undefined?o.pas:st.pas;
+    document.getElementById('hw-pad').value=o.pad!==undefined?o.pad:st.pad;
+    // touched: core always; swan only if this preset provides them
+    REQUIRED.forEach(function(k){ touched[k]=true; });
+    OPT.forEach(function(k){ touched[k]= !!o.swan && (o[k]!==undefined); });
+    render();
+  }
+  document.querySelectorAll('.presets button').forEach(function(b){
+    b.addEventListener('click',function(){ applyPreset(this.getAttribute('data-p')); });
+  });
+
+  window.addEventListener('resize', render);
+  render();
+})();
+</script>
+</body>
+</html>
