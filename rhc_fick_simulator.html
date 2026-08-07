@@ -204,7 +204,7 @@
           </div>
         </div>
         <div class="field">
-          <div class="top"><span class="name">SvO₂ <small>혼합정맥 (폐동맥에서 채혈)</small></span>
+          <div class="top"><span class="name">SvO₂ <small id="svo2-src">혼합정맥 (폐동맥에서 채혈)</small></span>
             <span class="numbox"><input type="number" id="nb-svo2" step="1"><span class="unit">%</span></span></div>
           <input type="range" id="sl-svo2" min="25" max="90" step="1">
         </div>
@@ -257,7 +257,47 @@
       </div>
 
       <div class="card">
-        <h3>4 · 열희석법 대조 <span class="sevtag na">선택</span></h3>
+        <h3>4 · 산소포화도 단계측정 <span class="sevtag na">선택</span></h3>
+        <label class="chk"><input type="checkbox" id="ck-shunt"> oximetry run으로 단락(shunt)·Qp/Qs 계산</label>
+        <div id="wrap-shunt" style="display:none;">
+          <div class="grid2">
+            <div class="field">
+              <div class="top"><span class="name">SVC</span>
+                <span class="numbox"><input type="number" id="nb-svc" step="1"><span class="unit">%</span></span></div>
+              <input type="range" id="sl-svc" min="30" max="95" step="1">
+            </div>
+            <div class="field">
+              <div class="top"><span class="name">IVC</span>
+                <span class="numbox"><input type="number" id="nb-ivc" step="1"><span class="unit">%</span></span></div>
+              <input type="range" id="sl-ivc" min="30" max="95" step="1">
+            </div>
+            <div class="field">
+              <div class="top"><span class="name">RA <small>우심방</small></span>
+                <span class="numbox"><input type="number" id="nb-rasat" step="1"><span class="unit">%</span></span></div>
+              <input type="range" id="sl-rasat" min="30" max="100" step="1">
+            </div>
+            <div class="field">
+              <div class="top"><span class="name">RV <small>우심실</small></span>
+                <span class="numbox"><input type="number" id="nb-rvsat" step="1"><span class="unit">%</span></span></div>
+              <input type="range" id="sl-rvsat" min="30" max="100" step="1">
+            </div>
+            <div class="field">
+              <div class="top"><span class="name">PA <small>폐동맥</small></span>
+                <span class="numbox"><input type="number" id="nb-pasat" step="1"><span class="unit">%</span></span></div>
+              <input type="range" id="sl-pasat" min="30" max="100" step="1">
+            </div>
+            <div class="field">
+              <div class="top"><span class="name">PV <small>폐정맥 · 미측정 시 98</small></span>
+                <span class="numbox"><input type="number" id="nb-pvsat" step="1"><span class="unit">%</span></span></div>
+              <input type="range" id="sl-pvsat" min="80" max="100" step="1">
+            </div>
+          </div>
+          <div class="subtle" id="shunt-note">–</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>5 · 열희석법 대조 <span class="sevtag na">선택</span></h3>
         <label class="chk"><input type="checkbox" id="ck-td"> 열희석 심박출량(TD CO)과 비교</label>
         <div class="field" id="wrap-td" style="display:none;margin-bottom:0;">
           <div class="top"><span class="name">TD CO <small>(3회 평균)</small></span>
@@ -278,7 +318,7 @@
       </div>
 
       <div class="duo">
-        <div class="d"><div class="l">CO (Fick)</div><div class="b" id="d-co">—</div><div class="u">L/min</div></div>
+        <div class="d"><div class="l" id="d-co-l">CO (Fick)</div><div class="b" id="d-co">—</div><div class="u">L/min</div></div>
         <div class="d"><div class="l">Cardiac index</div><div class="b" id="d-ci">—</div><div class="u">L/min/m²</div></div>
       </div>
       <div class="duo q4">
@@ -293,9 +333,9 @@
         <div class="chain">
           <div class="row"><span class="k">VO₂ <small id="c-vo2-l"></small></span><span class="v" id="c-vo2">—</span></div>
           <div class="row"><span class="k">CaO₂ <small>= 1.36·Hb·SaO₂</small></span><span class="v" id="c-cao2">—</span></div>
-          <div class="row"><span class="k">CvO₂ <small>= 1.36·Hb·SvO₂</small></span><span class="v" id="c-cvo2">—</span></div>
+          <div class="row"><span class="k">CvO₂ <small id="c-cvo2-l">= 1.36·Hb·SvO₂</small></span><span class="v" id="c-cvo2">—</span></div>
           <div class="row"><span class="k">a–v O₂ 차 <small>정상 3.5–5.5</small></span><span class="v" id="c-avd">—</span></div>
-          <div class="row hl"><span class="k">→ CO = VO₂ / (a–v차 × 10)</span><span class="v" id="c-co">—</span></div>
+          <div class="row hl"><span class="k" id="c-co-l">→ CO = VO₂ / (a–v차 × 10)</span><span class="v" id="c-co">—</span></div>
           <div class="row"><span class="k">CI <small>= CO / BSA</small></span><span class="v" id="c-ci">—</span></div>
           <div class="row"><span class="k">SV / SVI <small>= CO/HR</small></span><span class="v" id="c-sv">—</span></div>
           <div class="row" id="row-td" style="display:none;"><span class="k">TD CO 대비 차이</span><span class="v" id="c-td">—</span></div>
@@ -309,14 +349,35 @@
           <div class="row"><span class="k">mPAP <small>= (PAs + 2·PAd)/3</small></span><span class="v" id="c-mpap">—</span></div>
           <div class="row"><span class="k">TPG <small>= mPAP − PCWP</small></span><span class="v" id="c-tpg">—</span></div>
           <div class="row"><span class="k">DPG <small>= PAd − PCWP</small></span><span class="v" id="c-dpg">—</span></div>
-          <div class="row hl"><span class="k">PVR <small>= TPG / CO</small></span><span class="v" id="c-pvr">—</span></div>
+          <div class="row hl"><span class="k">PVR <small id="c-pvr-l">= TPG / CO</small></span><span class="v" id="c-pvr">—</span></div>
+          <div class="row"><span class="k">PVRI <small>= TPG / CI · 체표면적 보정</small></span><span class="v" id="c-pvri">—</span></div>
           <div class="row"><span class="k">SVR <small>= (MAP−RA)·80/CO</small></span><span class="v" id="c-svr">—</span></div>
+          <div class="row"><span class="k">SVRI <small>= (MAP−RA)·80/CI</small></span><span class="v" id="c-svri">—</span></div>
           <div class="row"><span class="k">PAPi <small>= (PAs−PAd)/RA</small></span><span class="v" id="c-papi">—</span></div>
           <div class="row"><span class="k">RA / PCWP <small>&gt;0.63 우심부전</small></span><span class="v" id="c-ratio">—</span></div>
           <div class="row"><span class="k">CPO <small>= MAP·CO/451</small></span><span class="v" id="c-cpo">—</span></div>
           <div class="row"><span class="k">PA compliance <small>= SV/(PAs−PAd)</small></span><span class="v" id="c-pac">—</span></div>
           <div class="row"><span class="k">RVSWI <small>= SVI·(mPAP−RA)·0.0136</small></span><span class="v" id="c-rvswi">—</span></div>
         </div>
+      </div>
+
+      <div class="card" id="card-shunt" style="display:none;">
+        <h3>단락 계산 · Qp/Qs <span class="sevtag" id="tag-shunt"></span></h3>
+        <div class="duo">
+          <div class="d"><div class="l">Qp / Qs</div><div class="b" id="d-qpqs">—</div><div class="u" id="d-qpqs-l">비</div></div>
+          <div class="d"><div class="l">Qp (폐혈류)</div><div class="b" id="d-qp">—</div><div class="u">L/min</div></div>
+        </div>
+        <div class="chain">
+          <div class="row"><span class="k">혼합정맥 MVO₂ <small>Flamm = (3·SVC + IVC)/4</small></span><span class="v" id="s-mvo2">—</span></div>
+          <div class="row"><span class="k">심방 수준 <small>MVO₂ → RA · 유의 ≥7%</small></span><span class="v" id="s-atr">—</span></div>
+          <div class="row"><span class="k">심실 수준 <small>RA → RV · 유의 ≥5%</small></span><span class="v" id="s-ven">—</span></div>
+          <div class="row"><span class="k">대혈관 수준 <small>RV → PA · 유의 ≥5%</small></span><span class="v" id="s-gv">—</span></div>
+          <div class="row"><span class="k">Qs <small>= VO₂ / (1.36·Hb·(SaO₂−MVO₂))</small></span><span class="v" id="s-qs">—</span></div>
+          <div class="row"><span class="k">Qp <small>= VO₂ / (1.36·Hb·(PV−PA))</small></span><span class="v" id="s-qp">—</span></div>
+          <div class="row hl"><span class="k">→ Qp/Qs <small>= (SaO₂−MVO₂)/(PV−PA)</small></span><span class="v" id="s-ratio">—</span></div>
+          <div class="row"><span class="k">수술 가능성 <small>PVRI 기준</small></span><span class="v" id="s-oper">—</span></div>
+        </div>
+        <div class="subtle" id="shunt-desc">–</div>
       </div>
 
       <div class="card">
@@ -342,13 +403,16 @@
     <button data-p="shock">심장성 쇼크</button>
     <button data-p="highco">고박출 (빈혈·AVF)</button>
     <button data-p="pe">급성 폐색전증</button>
+    <button data-p="asd">ASD 좌→우 단락</button>
+    <button data-p="eisen">Eisenmenger</button>
     <button class="sim" id="btn-random">🎲 무작위 증례 시뮬레이션</button>
   </div>
 
   <footer>
     Fick: <code>CO = VO₂ / [(CaO₂ − CvO₂) × 10]</code>, <code>CaO₂ = 1.36·Hb·SaO₂/100 (+0.0031·PaO₂)</code>. 용존 산소를 켜면 정맥 쪽은 PvO₂ 40 mmHg로 고정 가정합니다. VO₂ 추정 — LaFarge·Miettinen <code>BSA·(138.1 − k·ln(나이) + 0.378·HR)</code>, k = 남 11.49 / 여 17.04; Dehmer <code>125·BSA</code> (70세 초과 110·BSA).
     폐고혈압 혈역학 정의(ESC/ERS 2022): mPAP &gt;20 mmHg가 전제. <code>모세혈관 전</code> PCWP ≤15 & PVR &gt;2 WU · <code>단독 모세혈관 후(IpcPH)</code> PCWP &gt;15 & PVR ≤2 · <code>혼합(CpcPH)</code> PCWP &gt;15 & PVR &gt;2 · <code>미분류</code> PCWP ≤15 & PVR ≤2.
-    참고치: CI 2.5–4.0 (저관류 &lt;2.2) · SVI 35–55 mL/m² · a–v O₂ 차 3.5–5.5 mL/dL · SvO₂ 65–80% · RA 2–6 · PCWP 6–12 · PAPi &gt;2 (&lt;0.9 우심부전) · CPO &gt;0.6 W · PA compliance &gt;2.3 mL/mmHg · RVSWI 5–12 g·m/m².
+    단락: 혼합정맥은 Flamm <code>MVO₂ = (3·SVC + IVC)/4</code>로 추정합니다(단락이 있으면 폐동맥 검체가 오염되어 혼합정맥이 아니기 때문). 유의한 단계상승 — 심방 ≥7%p · 심실 ≥5%p · 대혈관 ≥5%p. <code>Qp/Qs = (SaO₂ − MVO₂)/(PV − PA)</code>는 VO₂·Hb가 약분되어 추정 VO₂ 오차의 영향을 받지 않습니다. 단락이 켜지면 PVR은 Qp, SVR은 Qs 기준으로 계산됩니다.
+    참고치: CI 2.5–4.0 (저관류 &lt;2.2) · SVI 35–55 mL/m² · a–v O₂ 차 3.5–5.5 mL/dL · SvO₂ 65–80% · RA 2–6 · PCWP 6–12 · PVRI &lt;3 WU·m² (단락 폐쇄 — &lt;4 대개 가능 · 4–8 경계 · &gt;8 대개 금기) · SVRI 1970–2390 dyn·s·cm⁻⁵·m² · PAPi &gt;2 (&lt;0.9 우심부전) · CPO &gt;0.6 W · PA compliance &gt;2.3 mL/mmHg · RVSWI 5–12 g·m/m² · Qp/Qs ≥1.5 유의 · ≥2.0 큰 단락.
     <div class="disc">교육·개념 이해용 도구입니다. Fick 심박출량의 최대 오차원은 <b>추정 VO₂</b>이며(실측 대비 ±25% 이상 벗어날 수 있음), 추정식은 원래 소아·젊은 연령에서 유도되어 고령·비만·중환자에서는 신뢰도가 떨어집니다. 삼첨판 역류·심내단락·저심박출에서는 열희석법과 Fick이 서로 다른 방향으로 틀리므로 두 값과 임상 맥락을 함께 보아야 합니다. 표시되는 분류·해석은 처방이 아니라 교육적 방향이며, 실제 판단은 파형 품질·영점·호기말 판독·검사 중 상태를 확인한 뒤 내려야 합니다.</div>
   </footer>
 </div>
@@ -360,6 +424,7 @@
     sex:'M', age:62, hr:78, bsaMode:'calc', ht:170, wt:68, bsaDirect:1.79,
     vo2Mode:'lafarge', vo2:250, hb:13.5, sao2:97, svo2:70, diss:false, pao2:90,
     ra:5, pas:26, pad:11, pcwp:9, sbp:124, dbp:74,
+    shuntOn:false, svc:70, ivc:74, raSat:71, rvSat:71, paSat:71, pvSat:98,
     tdOn:false, td:5.0
   };
 
@@ -383,25 +448,45 @@
   }
   function vo2Used(){ return st.vo2Mode==='meas' ? st.vo2 : vo2Est(); }
 
+  // Flamm mixed venous — with a shunt the PA sample is contaminated, so true mixed
+  // venous must be estimated from the vena cavae instead.
+  function mvo2(){ return st.shuntOn ? (3*st.svc + st.ivc)/4 : st.svo2; }
+
   function calc(){
     var o = {};
     o.bsa  = bsa();
     o.vo2  = vo2Used();
+    o.mvo2 = mvo2();
     o.cao2 = 1.36*st.hb*st.sao2/100 + (st.diss ? 0.0031*st.pao2 : 0);
-    o.cvo2 = 1.36*st.hb*st.svo2/100 + (st.diss ? 0.0031*40 : 0);
+    o.cvo2 = 1.36*st.hb*o.mvo2/100 + (st.diss ? 0.0031*40 : 0);
     o.avd  = o.cao2 - o.cvo2;
+    // with a shunt this is Qs (systemic flow); without one Qs == Qp == CO
     o.co   = o.avd>0.05 ? o.vo2/(o.avd*10) : NaN;         // avoid blow-up when Sa≈Sv
     o.ci   = o.co/o.bsa;
     o.sv   = o.co*1000/st.hr;
     o.svi  = o.sv/o.bsa;
 
+    // pulmonary flow: across the lung the step is pulmonary vein → pulmonary artery
+    if(st.shuntOn){
+      var pdiff = 1.36*st.hb*(st.pvSat - st.paSat)/100;
+      o.qp    = pdiff>0.05 ? o.vo2/(pdiff*10) : NaN;
+      o.qpqs  = (st.pvSat - st.paSat)!==0 ? (st.sao2 - o.mvo2)/(st.pvSat - st.paSat) : NaN;
+      o.stepA = st.raSat - o.mvo2;      // atrial level
+      o.stepV = st.rvSat - st.raSat;    // ventricular level
+      o.stepG = st.paSat - st.rvSat;    // great vessel level
+    } else {
+      o.qp = o.co; o.qpqs = 1;
+    }
+    o.qpi  = o.qp/o.bsa;
+
     o.mpap = (st.pas + 2*st.pad)/3;
     o.map  = (st.sbp + 2*st.dbp)/3;
     o.tpg  = o.mpap - st.pcwp;
     o.dpg  = st.pad - st.pcwp;
-    o.pvr  = o.tpg/o.co;
-    o.pvri = o.tpg/o.ci;
+    o.pvr  = o.tpg/o.qp;              // pulmonary resistance rides on pulmonary flow
+    o.pvri = o.tpg/o.qpi;
     o.svr  = (o.map - st.ra)*80/o.co;
+    o.svri = (o.map - st.ra)*80/o.ci;
     o.papi = st.ra>0 ? (st.pas - st.pad)/st.ra : Infinity;
     o.ratio= st.pcwp>0 ? st.ra/st.pcwp : Infinity;
     o.cpo  = o.map*o.co/451;
@@ -610,6 +695,16 @@
     $('vo2-src').textContent = st.vo2Mode==='meas' ? '직접 측정값' :
       st.vo2Mode==='lafarge' ? 'LaFarge 추정 (자동 계산)' : 'Dehmer 추정 (자동 계산)';
 
+    // -- with a shunt, mixed venous comes from Flamm, not the PA sample
+    $('nb-svo2').disabled = st.shuntOn; $('sl-svo2').disabled = st.shuntOn;
+    if(st.shuntOn){
+      st.svo2 = Math.round(o.mvo2*10)/10;
+      $('sl-svo2').value = clamp(st.svo2,25,90); $('nb-svo2').value = Math.round(st.svo2);
+      $('svo2-src').textContent = '← Flamm 혼합정맥 (단계측정에서 자동 계산)';
+    } else {
+      $('svo2-src').textContent = '혼합정맥 (폐동맥에서 채혈)';
+    }
+
     // -- Fick note
     var fn=[];
     fn.push('a–v O₂ 차 <b>'+fx(o.avd,2)+' mL/dL</b>');
@@ -670,13 +765,67 @@
     setV('c-mpap', fx(o.mpap,1)+' mmHg', o.mpap>20?(o.mpap>=35?'sev':'mild'):'norm');
     setV('c-tpg', fx(o.tpg,1)+' mmHg', o.tpg>12?'mild':'norm');
     setV('c-dpg', fx(o.dpg,1)+' mmHg', o.dpg>=7?'mild':'norm');
-    setV('c-pvr', na?'—':fx(o.pvr,2)+' WU ('+Math.round(o.pvr*80)+')', na?'na':(o.pvr>5?'sev':o.pvr>2?'mild':'norm'));
+    var pvrNa = na || !isFinite(o.pvr);
+    setV('c-pvr', pvrNa?'—':fx(o.pvr,2)+' WU ('+Math.round(o.pvr*80)+')', pvrNa?'na':(o.pvr>5?'sev':o.pvr>2?'mild':'norm'));
+    setV('c-pvri', pvrNa?'—':fx(o.pvri,2)+' WU·m² ('+Math.round(o.pvri*80)+')', pvrNa?'na':(o.pvri>8?'sev':o.pvri>3?'mild':'norm'));
     setV('c-svr', na?'—':Math.round(o.svr)+' dyn·s·cm⁻⁵', na?'na':lv(o.svr,800,1200));
+    setV('c-svri', na?'—':Math.round(o.svri)+' dyn·s·cm⁻⁵·m²', na?'na':lv(o.svri,1970,2390));
     setV('c-papi', isFinite(o.papi)?fx(o.papi,2):'RA=0', !isFinite(o.papi)?'na':(o.papi<0.9?'sev':o.papi<2?'mild':'norm'));
     setV('c-ratio', isFinite(o.ratio)?fx(o.ratio,2):'—', !isFinite(o.ratio)?'na':(o.ratio>0.63?'sev':'norm'));
     setV('c-cpo', na?'—':fx(o.cpo,2)+' W', na?'na':(o.cpo<0.6?'sev':o.cpo<0.8?'mild':'norm'));
     setV('c-pac', (na||!isFinite(o.pac))?'—':fx(o.pac,2)+' mL/mmHg', (na||!isFinite(o.pac))?'na':(o.pac<1.5?'sev':o.pac<2.3?'mild':'norm'));
     setV('c-rvswi', na?'—':fx(o.rvswi,1)+' g·m/m²', na?'na':(o.rvswi<5?'sev':o.rvswi>12?'mild':'norm'));
+
+    // -- shunt panel
+    $('card-shunt').style.display = st.shuntOn?'block':'none';
+    $('c-cvo2-l').textContent = st.shuntOn ? '= 1.36·Hb·MVO₂ (Flamm)' : '= 1.36·Hb·SvO₂';
+    $('c-co-l').textContent   = st.shuntOn ? '→ Qs (전신혈류) = VO₂ / (a–v차 × 10)' : '→ CO = VO₂ / (a–v차 × 10)';
+    $('d-co-l').textContent = st.shuntOn ? 'Qs (전신혈류)' : 'CO (Fick)';
+    $('c-pvr-l').textContent = st.shuntOn ? '= TPG / Qp' : '= TPG / CO';
+    if(st.shuntOn){
+      var sig = {a:o.stepA>=7, v:o.stepV>=5, g:o.stepG>=5};
+      var any = sig.a||sig.v||sig.g;
+      var qna = !isFinite(o.qpqs), r2l = !qna && o.qpqs<1;
+      var lvl = qna ? 'na' : (o.qpqs>=2||r2l) ? 'sev' : o.qpqs>=1.5 ? 'mild' : 'norm';
+
+      var step=function(id,val,thr){
+        setV(id, (val>0?'+':'')+fx(val,1)+'%p'+(val>=thr?' · 유의':''), val>=thr?'sev':val>=thr-2?'mild':'norm');
+      };
+      setV('s-mvo2', fx(o.mvo2,1)+'%','na');
+      step('s-atr',o.stepA,7); step('s-ven',o.stepV,5); step('s-gv',o.stepG,5);
+      setV('s-qs', na?'—':fx(o.co,2)+' L/min', na?'na':'norm');
+      setV('s-qp', isFinite(o.qp)?fx(o.qp,2)+' L/min':'—', isFinite(o.qp)?'norm':'na');
+      setV('s-ratio', qna?'계산 불가':fx(o.qpqs,2)+' : 1', lvl);
+
+      var oper;
+      if(pvrNa) oper=['—','na'];
+      else if(o.pvri<4)      oper=['PVRI '+fx(o.pvri,1)+' — 대개 폐쇄 가능','norm'];
+      else if(o.pvri<=8)     oper=['PVRI '+fx(o.pvri,1)+' — 경계, 혈관반응검사','mild'];
+      else                   oper=['PVRI '+fx(o.pvri,1)+' — 대개 폐쇄 금기','sev'];
+      setV('s-oper', oper[0], oper[1]);
+
+      $('d-qpqs').textContent = qna?'—':fx(o.qpqs,2);
+      $('d-qpqs').style.color = qna?'':lvl==='sev'?'#ff6b6b':lvl==='mild'?'#ffb547':'#37d39b';
+      $('d-qpqs-l').textContent = qna?'비':r2l?'우→좌 우세':o.qpqs>=2?'큰 좌→우':o.qpqs>=1.5?'중등도 좌→우':'작음';
+      $('d-qp').textContent = isFinite(o.qp)?fx(o.qp,2):'—';
+      tag('tag-shunt', lvl, qna?'계산 불가':r2l?'우→좌':o.qpqs>=2?'큰 단락':o.qpqs>=1.5?'중등도':'유의하지 않음');
+
+      $('shunt-note').innerHTML = 'MVO₂ (Flamm) <b>'+fx(o.mvo2,1)+'%</b>'
+        + (any ? ' · 단계상승 — '+[sig.a?'심방':'',sig.v?'심실':'',sig.g?'대혈관':''].filter(Boolean).join('·')+' 수준'
+               : ' · 유의한 단계상승 없음')
+        + (st.paSat>st.sao2 ? ' · <span style="color:var(--warn)">PA &gt; SaO₂ — 큰 좌→우 단락</span>' : '');
+
+      var sd=[];
+      sd.push('Qp/Qs는 VO₂·Hb가 약분되어 <b>추정 VO₂ 오차의 영향을 받지 않습니다</b> — 절대 유량(Qp·Qs)보다 신뢰할 수 있습니다.');
+      if(qna) sd.push('<span style="color:var(--danger)">PV와 PA 포화도가 같아 Qp를 구할 수 없습니다.</span>');
+      else if(r2l) sd.push('Qp/Qs &lt;1 — 우→좌 단락이 우세합니다. SaO₂ 저하의 원인으로 폐질환이 아닌 단락을 고려하세요.');
+      else if(o.qpqs>=2) sd.push('Qp/Qs ≥2 — 큰 좌→우 단락. PVRI가 허용되면 폐쇄 적응증입니다.');
+      else if(o.qpqs>=1.5) sd.push('Qp/Qs 1.5–2.0 — 중등도. 심장 확대·증상과 함께 폐쇄 여부를 판단합니다.');
+      else sd.push('Qp/Qs &lt;1.5 — 혈역학적으로 유의하지 않은 범위입니다.');
+      if(!any && !qna && o.qpqs>=1.5) sd.push('<span style="color:var(--warn)">단계상승 없이 Qp/Qs만 높습니다 — 채혈 순서·검체를 재확인하세요.</span>');
+      sd.push('단락 계산에서는 용존 산소를 관례대로 무시합니다.');
+      $('shunt-desc').innerHTML = sd.join(' ');
+    }
 
     // -- verdict
     var pc=PHC[o.ph], vt=PHTXT[o.ph], box=$('verdict');
@@ -739,6 +888,17 @@
         recs.push(['w','산소수급','SvO₂ '+Math.round(st.svo2)+'% (&lt;60) — 산소전달 부족 또는 소비 증가. 젖산과 함께 해석합니다.']);
       if(st.hb<10)
         recs.push(['','빈혈','Hb '+fx(st.hb,1)+' g/dL — 산소함량이 낮아 같은 VO₂를 맞추려면 심박출이 올라갑니다. Fick CO 상승이 심기능 개선을 뜻하지 않습니다.']);
+      if(st.shuntOn && isFinite(o.qpqs)){
+        if(o.qpqs>=1.5)
+          recs.push([o.qpqs>=2?'d':'w','단락','Qp/Qs <b>'+fx(o.qpqs,2)+':1</b> · Qp '+fx(o.qp,2)+' / Qs '+fx(o.co,2)+' L/min. '
+            + (o.pvri<4 ? 'PVRI '+fx(o.pvri,1)+' WU·m²로 폐혈관 저항은 허용 범위 — 폐쇄를 검토합니다.'
+              : o.pvri<=8 ? 'PVRI '+fx(o.pvri,1)+' WU·m² 경계 — 급성 혈관반응검사로 가역성을 확인한 뒤 결정합니다.'
+              : 'PVRI '+fx(o.pvri,1)+' WU·m² — 폐쇄 시 우심부전 위험이 커 대개 금기입니다(Eisenmenger 생리).')]);
+        else if(o.qpqs<1)
+          recs.push(['d','단락','Qp/Qs <b>'+fx(o.qpqs,2)+':1</b> — 우→좌 단락 우세. 전신 저산소증의 원인이며 역설색전 위험을 함께 평가합니다.']);
+        else
+          recs.push(['','단락','Qp/Qs <b>'+fx(o.qpqs,2)+':1</b> — 혈역학적으로 유의하지 않은 범위입니다.']);
+      }
       if(est)
         recs.push(['w','VO₂ 가정','추정 VO₂를 쓰고 있습니다. LaFarge는 원래 소아·젊은 층에서 유도되어 고령·비만·중환자에서 오차가 큽니다. PVR이 2 WU 근처면 측정 VO₂나 열희석법으로 교차 확인하세요.']);
     }
@@ -780,6 +940,9 @@
     ['ra','sl-ra','nb-ra',0,-5,45], ['pas','sl-pas','nb-pas',0,5,160],
     ['pad','sl-pad','nb-pad',0,0,100], ['pcwp','sl-pcwp','nb-pcwp',0,0,50],
     ['sbp','sl-sbp','nb-sbp',0,40,280], ['dbp','sl-dbp','nb-dbp',0,20,180],
+    ['svc','sl-svc','nb-svc',0,10,100], ['ivc','sl-ivc','nb-ivc',0,10,100],
+    ['raSat','sl-rasat','nb-rasat',0,10,100], ['rvSat','sl-rvsat','nb-rvsat',0,10,100],
+    ['paSat','sl-pasat','nb-pasat',0,10,100], ['pvSat','sl-pvsat','nb-pvsat',0,50,100],
     ['td','sl-td','nb-td',1,0.5,20]
   ];
   NUMS.forEach(function(a){ bindNum(a[0],a[1],a[2],a[3],a[4],a[5]); });
@@ -809,6 +972,19 @@
   $('ck-diss').addEventListener('change',function(){
     st.diss=this.checked; $('wrap-pao2').style.display=this.checked?'block':'none'; render();
   });
+  $('ck-shunt').addEventListener('change',function(){
+    st.shuntOn=this.checked;
+    $('wrap-shunt').style.display=this.checked?'block':'none';
+    if(this.checked){
+      // seed the run from the PA sample already entered, so turning it on changes nothing yet
+      st.paSat=st.svo2; st.rvSat=st.svo2; st.raSat=st.svo2;
+      st.svc=Math.round(st.svo2-2); st.ivc=Math.round(st.svo2+6);
+      ['svc','ivc','raSat','rvSat','paSat','pvSat'].forEach(function(k){
+        var nb=NUMS.filter(function(a){return a[0]===k;})[0]; if(nb) $(nb[2])._sync();
+      });
+    }
+    render();
+  });
   $('ck-td').addEventListener('change',function(){
     st.tdOn=this.checked; $('wrap-td').style.display=this.checked?'block':'none'; render();
   });
@@ -822,11 +998,19 @@
     rvf:   {lbl:'우심부전',     hr:96, hb:11.5, sao2:93, svo2:48, ra:18, pas:52, pad:30, pcwp:12, sbp:98,  dbp:66, vo2Mode:'lafarge'},
     shock: {lbl:'심장성 쇼크',  hr:112,hb:11.0, sao2:94, svo2:42, ra:16, pas:44, pad:24, pcwp:28, sbp:82,  dbp:56, vo2Mode:'lafarge'},
     highco:{lbl:'고박출',       hr:98, hb:7.2,  sao2:98, svo2:76, ra:7,  pas:36, pad:14, pcwp:12, sbp:118, dbp:58, vo2Mode:'lafarge'},
-    pe:    {lbl:'급성 폐색전증',hr:118,hb:13.0, sao2:90, svo2:52, ra:15, pas:45, pad:20, pcwp:8,  sbp:96,  dbp:62, vo2Mode:'lafarge'}
+    pe:    {lbl:'급성 폐색전증',hr:118,hb:13.0, sao2:90, svo2:52, ra:15, pas:45, pad:20, pcwp:8,  sbp:96,  dbp:62, vo2Mode:'lafarge'},
+    asd:   {lbl:'ASD 좌→우',   hr:80, hb:13.5, sao2:97, svo2:70, ra:7,  pas:38, pad:15, pcwp:10, sbp:120, dbp:72, vo2Mode:'lafarge',
+            shunt:{svc:66, ivc:72, raSat:83, rvSat:84, paSat:84, pvSat:98}},
+    eisen: {lbl:'Eisenmenger', hr:88, hb:18.5, sao2:84, svo2:62, ra:10, pas:96, pad:44, pcwp:10, sbp:110, dbp:70, vo2Mode:'lafarge',
+            shunt:{svc:60, ivc:66, raSat:62, rvSat:68, paSat:69, pvSat:98}}
   };
   function applyPreset(o){
     ['hr','hb','sao2','svo2','ra','pas','pad','pcwp','sbp','dbp'].forEach(function(k){ st[k]=o[k]; });
     if(o.vo2Mode){ st.vo2Mode=o.vo2Mode; paintSeg('seg-vo2','vo2Mode'); }
+    st.shuntOn = !!o.shunt;
+    if(o.shunt) Object.keys(o.shunt).forEach(function(k){ st[k]=o.shunt[k]; });
+    $('ck-shunt').checked = st.shuntOn;
+    $('wrap-shunt').style.display = st.shuntOn?'block':'none';
     syncAll(); render();
   }
   document.querySelectorAll('.presets button[data-p]').forEach(function(b){
@@ -849,6 +1033,14 @@
     o.pad = clamp(Math.round(base.pad/base.pas*o.pas*(1+(Math.random()*0.2-0.1))), 3, o.pas-4);
     o.dbp = clamp(Math.round(base.dbp/base.sbp*o.sbp), 30, o.sbp-15);
     if(o.svo2>=o.sao2-3) o.svo2=o.sao2-8;
+    if(base.shunt){                                   // keep the oximetry run coherent
+      var s={}; Object.keys(base.shunt).forEach(function(k){
+        s[k] = k==='pvSat' ? base.shunt[k] : clamp(j(base.shunt[k],0.06,20,99), 20, 99);
+      });
+      if(s.svc>=s.ivc) s.ivc=s.svc+4;                 // IVC normally runs a little higher
+      o.shunt=s;
+      o.svo2=Math.round((3*s.svc+s.ivc)/4);
+    }
     st.age=j(60,0.30,25,88); st.sex=Math.random()<0.5?'M':'F';
     st.ht=j(166,0.07,145,192); st.wt=j(66,0.20,40,110);
     paintSeg('seg-sex','sex');

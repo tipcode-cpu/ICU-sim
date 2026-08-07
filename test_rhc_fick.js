@@ -40,7 +40,8 @@ const sandbox = {
 sandbox.globalThis = sandbox;
 
 // expose internals for assertions
-vm.runInNewContext(src.replace('})();', 'globalThis.__calc = calc; globalThis.__st = st; globalThis.__render = render;})();'), sandbox);
+vm.runInNewContext(src.replace('})();',
+  'globalThis.__calc = calc; globalThis.__st = st; globalThis.__render = render; globalThis.__pre = PRE;})();'), sandbox);
 
 const { __calc: calc, __st: st, __render: render } = sandbox;
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) < tol, `${what}: got ${a}, want ~${b}`);
@@ -65,7 +66,15 @@ near(o.papi, 15 / 5, 0.001, 'PAPi');
 near(o.cpo, o.map * o.co / 451, 0.001, 'CPO');
 near(o.pac, o.sv / 15, 0.001, 'PA compliance');
 near(o.rvswi, o.svi * (o.mpap - 5) * 0.0136, 0.001, 'RVSWI');
+near(o.pvri, o.tpg / o.ci, 0.001, 'PVRI');
+near(o.pvri, o.pvr * o.bsa, 0.001, 'PVRI == PVR x BSA');
+near(o.svri, (o.map - 5) * 80 / o.ci, 0.01, 'SVRI');
+near(o.svri, o.svr * o.bsa, 0.01, 'SVRI == SVR x BSA');
 assert.strictEqual(o.ph, 'none', 'mPAP 15 must not be PH');
+// with no shunt Qp must equal Qs exactly, and mixed venous is just the PA sample
+assert.strictEqual(o.qp, o.co, 'shunt off -> Qp == CO');
+assert.strictEqual(o.qpqs, 1, 'shunt off -> Qp/Qs == 1');
+near(o.mvo2, st.svo2, 0.001, 'shunt off -> MVO2 == SvO2');
 
 // --- 2. dissolved O2 --------------------------------------------------------
 st.diss = true; st.pao2 = 400;
@@ -107,6 +116,45 @@ r = phFor(30, 15, 8);       near(r.mpap, 20, 0.001, 'boundary mPAP'); assert.str
 // boundary: PCWP exactly 15 counts as pre-capillary side
 r = phFor(60, 25, 15);      assert.strictEqual(r.ph, 'pre', 'PCWP == 15 -> pre-capillary side');
 
+// --- 4b. shunt / Qp:Qs ------------------------------------------------------
+// large ASD: MVO2 (Flamm) 67.5, RA/RV/PA 84, PV 98, Sa 97
+Object.assign(st, { vo2Mode: 'meas', vo2: 250, hb: 13.5, sao2: 97, diss: false,
+                    bsaMode: 'direct', bsaDirect: 1.8, hr: 80, shuntOn: true,
+                    svc: 66, ivc: 72, raSat: 83, rvSat: 84, paSat: 84, pvSat: 98,
+                    ra: 7, pas: 38, pad: 15, pcwp: 10, sbp: 120, dbp: 72 });
+o = calc();
+near(o.mvo2, (3 * 66 + 72) / 4, 0.001, 'Flamm MVO2');                       // 67.5
+near(o.co, 250 / (1.36 * 13.5 * (97 - 67.5) / 100 * 10), 0.001, 'Qs');      // systemic
+near(o.qp, 250 / (1.36 * 13.5 * (98 - 84) / 100 * 10), 0.001, 'Qp');        // pulmonary
+near(o.qpqs, (97 - 67.5) / (98 - 84), 0.001, 'Qp/Qs');                       // 2.107
+near(o.qpqs, o.qp / o.co, 0.001, 'Qp/Qs must equal Qp divided by Qs');
+assert.ok(o.qp > o.co, 'left-to-right shunt -> Qp exceeds Qs');
+// the ratio must be independent of VO2 and Hb (they cancel) — the teaching point
+const ratio0 = o.qpqs;
+st.vo2 = 400; st.hb = 9;
+near(calc().qpqs, ratio0, 1e-9, 'Qp/Qs independent of VO2 and Hb');
+st.vo2 = 250; st.hb = 13.5;
+// resistances must ride on the right flow
+o = calc();
+near(o.pvr, o.tpg / o.qp, 0.001, 'PVR uses Qp when a shunt is present');
+near(o.svr, (o.map - st.ra) * 80 / o.co, 0.01, 'SVR uses Qs');
+// step-ups
+near(o.stepA, 83 - 67.5, 0.001, 'atrial step-up');
+near(o.stepV, 84 - 83, 0.001, 'ventricular step-up');
+near(o.stepG, 84 - 84, 0.001, 'great-vessel step-up');
+assert.ok(o.stepA >= 7, 'atrial step-up must clear the 7%p threshold');
+// right-to-left: systemic desaturation with no pulmonary step-up
+Object.assign(st, { sao2: 84, svc: 60, ivc: 66, raSat: 62, rvSat: 68, paSat: 69, pvSat: 98 });
+o = calc();
+assert.ok(o.qpqs < 1, `right-to-left dominant -> Qp/Qs < 1 (got ${o.qpqs.toFixed(2)})`);
+// PV == PA must not divide by zero
+Object.assign(st, { pvSat: 84, paSat: 84 });
+o = calc();
+assert.ok(!isFinite(o.qp) || isNaN(o.qp), 'PV == PA -> Qp not finite');
+assert.ok(!isFinite(o.qpqs) || isNaN(o.qpqs), 'PV == PA -> ratio not finite');
+assert.strictEqual(o.ph, 'na', 'unusable Qp -> classification na');
+st.shuntOn = false;
+
 // --- 5. degenerate inputs must not blow up ---------------------------------
 Object.assign(st, { sao2: 70, svo2: 70 });                       // no a-v difference
 o = calc(); assert.ok(!isFinite(o.co) || isNaN(o.co), 'SaO2 == SvO2 -> CO not finite');
@@ -137,5 +185,44 @@ st.diss = true;               assert.doesNotThrow(render, 'render() with dissolv
 st.sao2 = 70; st.svo2 = 75;   assert.doesNotThrow(render, 'render() with unusable Fick');
 st.bsaMode = 'direct';        assert.doesNotThrow(render, 'render() with direct BSA');
 st.vo2Mode = 'meas';          assert.doesNotThrow(render, 'render() with measured VO2');
+Object.assign(st, { sao2: 97, svo2: 70, shuntOn: true, svc: 66, ivc: 72, raSat: 83,
+                    rvSat: 84, paSat: 84, pvSat: 98 });
+assert.doesNotThrow(render, 'render() with shunt panel on');
+st.paSat = 98;                assert.doesNotThrow(render, 'render() with PV == PA (unusable Qp)');
+st.paSat = 69; st.sao2 = 84;  assert.doesNotThrow(render, 'render() with right-to-left shunt');
+// turning the panel on must not silently move SvO2 away from the Flamm value
+render();
+near(parseFloat(els['nb-svo2'].value), Math.round((3 * st.svc + st.ivc) / 4), 0.51,
+     'SvO2 box tracks Flamm MVO2 while the shunt panel is on');
+assert.strictEqual(els['nb-svo2'].disabled, true, 'SvO2 locked while shunt panel is on');
+
+// --- 7. every scenario preset must land in the category it advertises ------
+// (asd is 'unclass' on purpose: mPAP is raised by flow, not by resistance)
+const WANT = { normal: 'none', pah: 'pre', ipc: 'ipc', cpc: 'cpc', rvf: 'pre',
+               shock: 'ipc', highco: 'unclass', pe: 'pre', asd: 'unclass', eisen: 'pre' };
+const PRE = sandbox.__pre;
+assert.deepStrictEqual(Object.keys(PRE).sort(), Object.keys(WANT).sort(),
+  'every preset needs an expected classification');
+for (const [k, p] of Object.entries(PRE)) {
+  ['hr', 'hb', 'sao2', 'svo2', 'ra', 'pas', 'pad', 'pcwp', 'sbp', 'dbp'].forEach(x => st[x] = p[x]);
+  Object.assign(st, { vo2Mode: p.vo2Mode, bsaMode: 'calc', ht: 170, wt: 68, age: 62,
+                      sex: 'M', diss: false, tdOn: false, shuntOn: !!p.shunt });
+  if (p.shunt) Object.assign(st, p.shunt);
+  const c = calc();
+  assert.strictEqual(c.ph, WANT[k],
+    `preset "${k}": mPAP ${c.mpap.toFixed(0)} PCWP ${st.pcwp} PVR ${c.pvr.toFixed(2)} -> ${c.ph}`);
+  assert.ok(isFinite(c.co) && c.co > 0, `preset "${k}" must produce a usable CO`);
+  assert.doesNotThrow(render, `preset "${k}" must render`);
+}
+// the two shunt presets must actually exercise the shunt path
+Object.assign(st, PRE.asd, PRE.asd.shunt, { shuntOn: true, bsaMode: 'calc', ht: 170, wt: 68, age: 62, sex: 'M' });
+let a = calc();
+assert.ok(a.qpqs > 2, `ASD preset should be a large left-to-right shunt (got ${a.qpqs.toFixed(2)})`);
+assert.ok(a.pvri < 4, `ASD preset should be operable by PVRI (got ${a.pvri.toFixed(2)})`);
+assert.ok(a.stepA >= 7, 'ASD preset should show an atrial step-up');
+Object.assign(st, PRE.eisen, PRE.eisen.shunt, { shuntOn: true, bsaMode: 'calc', ht: 170, wt: 68, age: 62, sex: 'M' });
+let e = calc();
+assert.ok(e.qpqs < 1, `Eisenmenger preset should be right-to-left dominant (got ${e.qpqs.toFixed(2)})`);
+assert.ok(e.pvri > 8, `Eisenmenger preset should be inoperable by PVRI (got ${e.pvri.toFixed(2)})`);
 
 console.log('all checks passed');
